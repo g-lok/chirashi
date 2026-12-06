@@ -26,6 +26,12 @@ REX2 pure Go implementation: `internal/engine/rex2/` — IFF parser, DWOP decode
 - `rex2/encoder.go`: Produces valid CAT REX2 files with DWOP compression
 - `rex2/legacy.go`: PTI and OT legacy format readers (same SliceInfo output)
 
+**v1.8.1: Bit-Exact PCM Round-Trip**
+- **PCM Scaling Fix**: `Float32ToPCM` multiplied by `2^(n-1)-1` while `PCMToFloat32` divided by `2^(n-1)`, dropping 1 LSB on roughly half of all samples during REX2 re-encode. Both directions now share a symmetric `2^(n-1)` scale with rounding and clamping.
+- **WAV Writer**: `EncodeWavContainer` routes 8/16/24-bit output through the same helper, fixing 8-bit offset drift and truncation.
+- **Regression Tests**: exhaustive PCM↔float round-trip tests plus a CLI test that decodes, re-encodes and decodes a real `.rx2` and demands bit-identical PCM.
+- **Docs**: REX2 output status corrected (was documented as disabled), `jj`-based release tooling, `go install` added to README.
+
 **v1.8.0: Info & Dry Run Modes**
 - **Read-Only Inspection**: Added `--info` to display format-specific metadata, audio properties, and hard-coded slice regions with `HH:MM:SS:ms` timestamps.
 - **Pipeline Simulation**: Added `--dry-run` to visualize the complete transformation plan (resampling, downmixing, split targets) without writing to disk.
@@ -61,12 +67,15 @@ REX2 pure Go implementation: `internal/engine/rex2/` — IFF parser, DWOP decode
 
 ## Key constraints
 
-### REX2 Encoder issues (known)
-- DWOP compression produces different byte-for-byte output than original SDK
-- SDAT size differs from original by ~600 bytes for typical files
-- ReCycle validation fails even though IFF structure is correct
-- Internal roundtrip (encode→decode) passes PCM validation
-- Root cause likely in DWOP predictor state or bit-stuffing implementation
+### REX2 encoder (resolved, v1.0.0+)
+- DWOP output is bit-perfect against the original SDK: byte-for-byte identical SDAT/SLCE layout.
+- ReCycle validation passes. `.rx2` output is fully enabled (`-f rx2`, `internal/engine/encode_rex2.go`).
+- Encoder/decoder symmetry invariants that MUST be preserved (see `.learnings/LEARNINGS.md`):
+  - predictor residuals subtract accumulated deltas in decoder order (cases 1–4);
+  - stereo is encoded as L then Delta with shared bit alignment;
+  - SDAT payloads are zero-padded to a 32-bit word boundary;
+  - SLCE slices are sorted by sample start.
+- PCM↔float conversion must stay symmetric: `PCMToFloat32` divides by `2^(n-1)`, `Float32ToPCM` multiplies by the same scale, rounds, then clamps. Using `2^(n-1)-1` on one side silently drops 1 LSB on ~50% of samples (fixed in v1.8.1).
 
 ### REX2 decoder details
 - `rex2/types.go`: FileInfo, SliceInfo, CreatorInfo, REX2File structs. PTR stubs (format uses 4-byte PTR/length, not 8-byte offset for SDAT chunks, which differ from many docs).
@@ -103,10 +112,10 @@ REX2 pure Go implementation: `internal/engine/rex2/` — IFF parser, DWOP decode
 - **OT readers**: dual-format dispatch — `FORM...DPS1` (encoder, IFF structure, checksum at 0x33E) and `OT\x00\x00` (legacy)
 - **PTI limit**: hardware max 48 slices, runner auto-splits via groupSlices
 - **OT bit depth**: encoder respects user bit depth. OT supports 16 and 24-bit (24-bit DAC/ADC, user selects FLEX FORMAT)
-- **Scale factor**: WAV/OP-1/PTI use 32767.0; AIFF/CAF use 32768.0 (both correct per spec)
+- **Scale factor**: WAV/OP-1/PTI use 32767.0; AIFF/CAF use 32768.0 (both correct per spec). REX2 PCM↔float uses symmetric `2^(n-1)` scaling (`rex2.PCMToFloat32`/`rex2.Float32ToPCM`) — do not reintroduce `2^(n-1)-1` on the encode side.
 - **Simpler ADV**: SlicingRegions value is always 2 (start+end per part)
 - **EncodeWavContainer**: only DOWNGRADES bit depth (when targetBitDepth < extraction.BitDepth). Never upgrades. To force higher bit depth, set extraction metadata + pass matching targetBitDepth (or 0 to skip check)
-- **REX2 output (.rx2)**: DISABLED. The encoder produces valid IFF but ReCycle rejects files due to DWOP compression differences. Use WAV output.
+- **REX2 output (.rx2)**: ENABLED. `-f rx2` writes a valid CAT REX2 with bit-perfect DWOP audio; verified by `TestIntegration_REX2ReencodePCMExact` and the `rex2` unit roundtrip suite. REX1 write is still unsupported.
 
 - **Release Checksums**: NEVER download binaries to get checksums. Stream `CHECKSUMS.txt` directly from GitHub release via `gh release view vX.Y.Z --json assets` or `curl` to avoid wasting bandwidth/storage.
 
@@ -145,17 +154,16 @@ Release pipeline (.github/workflows/release.yml) triggered by `v*` tag. Pure Go 
 - `tests/reader_test.go` — tests readers in-process (no binary needed)
 - `tests/processor_test.go` — slice processing unit tests
 - `samples/` — real-world test files fallback when `testdata/` missing
-- Test helpers (`findTestXRNI`, `findTestSimpler`, `findTestDrumRack`) search `testdata/` first, then `samples/`
+- Test helpers (`findTestXRNI`, `findTestSimpler`, `findTestDrumRack`, `findTestREX`) search `testdata/` first, then `samples/`
 
 Run with `go test ./...` — no CGo, no zig, no special flags.
 
-### REX2 tests needed (BLOCKED)
-- Round-trip: encode known slices → decode → verify PCM identical
-- Real .rx2 file: decode sample file → verify slices + PCM match expected
-- Legacy: PTI/OT format parsing
-- Edge: single-slice, stereo, various bit depths, RCY
-- DWOP: test individual state transitions, bit stuffing
-- **NOTE**: REX2 encoder produces bit-perfect DWOP output since v1.0.0. Use `v1.3.0` for robust batch processing.
+### REX2 test coverage
+- `internal/engine/rex2/rex2_test.go` — encode→decode roundtrips (mono/stereo/24-bit/zero samples/multi-slice), real-file decodes (120Stereo, 120Mono, 120Gated, 240FiveHundredSlices, etc.), legacy RCY/REX, corrupt/too-new input errors, creator info.
+- `internal/engine/rex2/types_test.go` — exhaustive PCM↔float exact roundtrip (8/16-bit), strided 24-bit sweep, clamping, NaN handling.
+- `internal/engine/encoder_output_test.go` — `EncodeWavContainer` writes back decoded PCM with zero LSB loss at 8/16/24-bit.
+- `tests/integration_test.go` — `TestIntegration_REX2ReencodePCMExact`: decode → re-encode `.rx2` → decode again and require bit-identical PCM at 16 and 24-bit.
+- `tests/encoder_format_test.go` — format flag matrix; `findTestREX` falls back to `samples/` so REX2 tests run on every OS (no SDK gate).
 
 ## Workflow
 

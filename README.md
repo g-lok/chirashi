@@ -1,5 +1,9 @@
 # chirashi
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/g-lok/chirashi.svg)](https://pkg.go.dev/github.com/g-lok/chirashi)
+[![CI](https://github.com/g-lok/chirashi/actions/workflows/ci.yml/badge.svg)](https://github.com/g-lok/chirashi/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/g-lok/chirashi)](https://github.com/g-lok/chirashi/releases/latest)
+
 ![chirashi logo](assets/chirashi.png)
 
 CLI tool for converting between sliced instrument formats used in hardware samplers and DAWs.
@@ -62,36 +66,58 @@ scoop bucket add g-lok https://github.com/g-lok/scoop-bucket
 scoop install chirashi
 ```
 
+### Go toolchain (macOS, Linux, Windows)
+
+Requires Go 1.26 or newer. The project has no CGo or external dependencies, so a
+plain `go install` builds a fully working binary — including REX/RX2/RCY support.
+
+```bash
+go install github.com/g-lok/chirashi@latest
+```
+
+The binary is written to `$(go env GOPATH)/bin` (`%USERPROFILE%\go\bin` on Windows).
+Make sure that directory is on your `PATH`:
+
+```bash
+export PATH="$PATH:$(go env GOPATH)/bin"
+```
+
+To build a specific tag:
+
+```bash
+go install github.com/g-lok/chirashi@v1.8.1
+```
+
 ### Manual install (GitHub Releases)
 
 Download the latest release for your platform from the [releases page](https://github.com/g-lok/chirashi/releases).
 
 ```bash
-# macOS — universal binary (Apple Silicon + Intel)
-VERSION=<latest tag>  # e.g. v0.5.0
-curl -LO "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-macos.tar.gz"
-tar xzf "chirashi-$VERSION-macos.tar.gz"
-sudo mkdir -p /usr/local/opt
-sudo mv chirashi-$VERSION-macos /usr/local/opt/chirashi
-sudo ln -s /usr/local/opt/chirashi/chirashi /usr/local/bin/chirashi
+# macOS — pick darwin-arm64 (Apple Silicon) or darwin-amd64 (Intel)
+VERSION=v1.8.1
+ARCH=arm64
+curl -LO "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-darwin-$ARCH.tar.gz"
+tar xzf "chirashi-$VERSION-darwin-$ARCH.tar.gz"
+sudo install -m 755 "chirashi-$VERSION-darwin-$ARCH/chirashi" /usr/local/bin/chirashi
 ```
 
 ```bash
-# Linux amd64 — static binary
-VERSION=<latest tag>
-curl -LO "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-linux-amd64.tar.gz"
-tar xzf "chirashi-$VERSION-linux-amd64.tar.gz"
-sudo mv chirashi-$VERSION-linux-amd64 /usr/local/bin/chirashi
+# Linux — pick linux-amd64 or linux-arm64
+VERSION=v1.8.1
+ARCH=amd64
+curl -LO "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-linux-$ARCH.tar.gz"
+tar xzf "chirashi-$VERSION-linux-$ARCH.tar.gz"
+sudo install -m 755 "chirashi-$VERSION-linux-$ARCH/chirashi" /usr/local/bin/chirashi
 ```
 
 ```powershell
 # Windows (PowerShell)
-$VERSION = "<latest tag>"
-Invoke-WebRequest -Uri "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-windows.zip" -OutFile chirashi.zip
+$VERSION = "v1.8.1"
+Invoke-WebRequest -Uri "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-windows-amd64.zip" -OutFile chirashi.zip
 Expand-Archive chirashi.zip -DestinationPath chirashi
 $installDir = "$env:LOCALAPPDATA\Programs\chirashi"
 New-Item -ItemType Directory -Force -Path $installDir
-Move-Item chirashi\* $installDir -Force
+Move-Item "chirashi\chirashi-$VERSION-windows-amd64\*" $installDir -Force
 $env:Path += ";$installDir"
 [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$installDir", "User")
 ```
@@ -143,7 +169,7 @@ chirashi simpler.adv -o output.aif
 | `--output-file`      | `-o`  | —          | Output path (single input only)                                                                                                      |
 | `--output-dir`       | `-e`  | —          | Output directory for batch                                                                                                           |
 | `--format`           | `-f`  | `wav`      | Output format (see below)                                                                                                            |
-| `--bit-rate`         | `-b`  | 16         | Bit depth: 8, 16, or 24                                                                                                              |
+| `--bit-rate`         | `-b`  | source     | Bit depth: 8, 16, or 24 (defaults to source depth when omitted)                                                                       |
 | `--sample-rate`      | `-s`  | source     | Output sample rate in Hz (1k–1M). Auto-detects source rate if omitted.                                                               |
 | `--mono`             | `-m`  | false      | Downmix to mono                                                                                                                      |
 | `--mono-mode`        | —     | `sum`      | `sum`, `left`, `right`, `difference`, `dual-detect`                                                                                  |
@@ -161,6 +187,9 @@ chirashi simpler.adv -o output.aif
 | `--library-path`     | —     | —          | Ableton User Library path                                                                                                            |
 | `--input-format`     | —     | auto       | Force input format (override auto-detect)                                                                                            |
 | `--sample-path-mode` | —     | `relative` | Sample path style in XML (reserved)                                                                                                  |
+| `--info`             | —     | false      | Read-only inspection: format metadata, audio properties, slice regions with timestamps                                               |
+| `--dry-run`          | —     | false      | Simulate the conversion pipeline and print planned outputs without writing anything                                                  |
+| `--json`             | —     | false      | Emit `--info` / `--dry-run` output as machine-parseable JSON                                                                          |
 
 ### BPM prefix
 
@@ -584,7 +613,7 @@ chirashi loop.rex -f pti -o rex_kit.pti            # REX → Polyend Tracker
          ┌──────────────────┼──────────────────┐
          │                  │                  │
    ┌─────▼──────┐   ┌──────▼──────┐   ┌───────▼──────┐
-   │  readers/  │   │    bridge    │   │   encoders/  │
+   │ reader_*.go│   │    bridge    │   │encoder_*.go │
    │            │   │  (rex2.go)  │   │             │
    │  .xrni     │   │             │   │   .wav      │
    │  .adv      │   │  DecodeREX2 │   │   .aif      │
@@ -607,9 +636,10 @@ chirashi loop.rex -f pti -o rex_kit.pti            # REX → Polyend Tracker
 
 - **cmd/root.go** — cobra CLI, flag validation, pipeline orchestration
 - **internal/engine/runner.go** — converts one file at a time, manages concurrency
-- **internal/engine/readers/** — format-specific input parsers (pure Go)
+- **internal/engine/reader_*.go** — format-specific input parsers (pure Go)
 - **internal/engine/rex2/** — pure Go REX2 parser and encoder (DWOP compression)
-- **internal/engine/encoders/** — format-specific output writers
+- **internal/engine/encoder_*.go** — format-specific output writers
+- **internal/engine/bridge.go** — converts `rex2` package types to/from `SliceExtraction`
 
 ## Building from source
 
@@ -617,6 +647,12 @@ chirashi loop.rex -f pti -o rex_kit.pti            # REX → Polyend Tracker
 git clone https://github.com/g-lok/chirashi.git
 cd chirashi
 go build -o chirashi .
+```
+
+Or install straight into `$(go env GOPATH)/bin` without cloning:
+
+```bash
+go install github.com/g-lok/chirashi@latest
 ```
 
 No external dependencies. Builds on macOS, Linux, and Windows with `CGO_ENABLED=0`.
@@ -636,7 +672,7 @@ go test ./...            # run test suite
 
 ### Test data
 
-Test fixtures in `tests/testdata/`. Reference PCM data from the REX SDK in `tests/testdata/Slice_*.txt`.
+Test fixtures live in `tests/testdata/` (optional). When absent, helpers fall back to the real-world files in `samples/` (XRNI, RX2, OT, DT2PST, Ableton kit). Reference PCM data from the original REX SDK lives in `tests/testdata/Slice_*.txt` when available.
 
 ### Adding a new output format
 

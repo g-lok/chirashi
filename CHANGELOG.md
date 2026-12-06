@@ -5,6 +5,40 @@ All notable changes to chirashi will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-06
+
+### Fixed
+
+- **Bit-exact REX2 PCM round-trip**: `Float32ToPCM` multiplied by `2^(n-1)-1`
+  while `PCMToFloat32` divided by `2^(n-1)`, dropping 1 LSB on roughly half of
+  all samples whenever audio was decoded from and re-encoded to REX2. Both
+  directions now share a symmetric `2^(n-1)` scale, round to nearest, and clamp.
+- **WAV writer scaling**: `EncodeWavContainer` now uses the same PCM helper for
+  8/16/24-bit output, fixing 8-bit offset drift (`*127 + 128` gave 1..255) and
+  truncation bias in 16/24-bit files.
+
+### Added
+
+- **Regression tests**: exhaustive PCM↔float round-trip checks
+  (`internal/engine/rex2/types_test.go`), WAV writer bit-exactness tests, and a
+  CLI test that decodes → re-encodes `.rx2` → decodes again and requires
+  identical PCM at 16 and 24-bit.
+- **`go install` support in docs**: README now documents
+  `go install github.com/g-lok/chirashi@latest` as a first-class installation
+  path (the project is pure Go with no CGo or SDK).
+- **pkg.go.dev documentation**: added package doc comments (`doc.go`,
+  `cmd/doc.go`, `internal/engine/doc.go`) so pkg.go.dev renders real package
+  documentation and command synopses instead of "no documentation".
+
+### Changed
+
+- **mise tasks**: `build` emits `build/chirashi`, `build-release` reads the
+  version from `cmd/root.go`, and new `lint`, `check`, `install` and `release`
+  tasks use `jj` for tagging/pushing.
+- **Docs**: corrected the long-stale "REX2 output disabled" notes in `AGENTS.md`,
+  refreshed README installation and architecture sections, and removed the
+  obsolete REX SDK initialization shim from the CLI.
+
 ## [1.8.0] - 2026-09-27
 
 ### Added

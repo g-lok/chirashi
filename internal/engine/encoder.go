@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+
+	"github.com/g-lok/chirashi/internal/engine/rex2"
 )
 
 // EncodeWavContainer writes a PCM WAV with fmt, data, and optional cue chunks.
@@ -60,32 +62,24 @@ func EncodeWavContainer(w io.WriteSeeker, extraction *SliceExtraction, targetBit
 	switch bitDepth {
 	case 8:
 		for _, fSample := range extraction.Interleaved {
-			if fSample > 1.0 {
-				fSample = 1.0
-			} else if fSample < -1.0 {
-				fSample = -1.0
+			// 8-bit WAV PCM is unsigned (0..255) centered at 128.
+			pcm := rex2.Float32ToPCM(fSample, 8)
+			if err := binary.Write(w, binary.LittleEndian, uint8(pcm+128)); err != nil {
+				return err
 			}
-			binary.Write(w, binary.LittleEndian, uint8(int(fSample*127.0)+128.0))
 		}
 	case 24:
 		for _, fSample := range extraction.Interleaved {
-			if fSample > 1.0 {
-				fSample = 1.0
-			} else if fSample < -1.0 {
-				fSample = -1.0
+			val := rex2.Float32ToPCM(fSample, 24)
+			if _, err := w.Write([]byte{byte(val), byte(val >> 8), byte(val >> 16)}); err != nil {
+				return err
 			}
-			val := int32(fSample * 8388607.0)
-			buf := []byte{byte(val), byte(val >> 8), byte(val >> 16)}
-			w.Write(buf)
 		}
 	default:
 		for _, fSample := range extraction.Interleaved {
-			if fSample > 1.0 {
-				fSample = 1.0
-			} else if fSample < -1.0 {
-				fSample = -1.0
+			if err := binary.Write(w, binary.LittleEndian, int16(rex2.Float32ToPCM(fSample, 16))); err != nil {
+				return err
 			}
-			binary.Write(w, binary.LittleEndian, int16(fSample*32767.0))
 		}
 	}
 

@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -50,14 +49,13 @@ func runChirashi(t *testing.T, args ...string) (string, error) {
 }
 
 func findTestREX() string {
-	if runtime.GOOS == "linux" {
-		return ""
-	}
 	candidates := []string{
 		"tests/testdata/Baby Huey & The Babysitters - Listen to Me.rx2",
 		"testdata/Baby Huey & The Babysitters - Listen to Me.rx2",
 		"tests/testdata/120Stereo.rx2",
 		"testdata/120Stereo.rx2",
+		"samples/Winstons - Amen, Brother (ver.1).rx2",
+		"../samples/Winstons - Amen, Brother (ver.1).rx2",
 	}
 	for _, p := range candidates {
 		if _, err := os.Stat(p); err == nil {
@@ -65,14 +63,17 @@ func findTestREX() string {
 			return abs
 		}
 	}
-	dir := "tests/testdata"
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return ""
-	}
-	for _, e := range entries {
-		if !e.IsDir() && (strings.HasSuffix(e.Name(), ".rx2") || strings.HasSuffix(e.Name(), ".rex")) {
-			return filepath.Join(dir, e.Name())
+	dirs := []string{"tests/testdata", "testdata", "samples", "../samples"}
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() && (strings.HasSuffix(e.Name(), ".rx2") || strings.HasSuffix(e.Name(), ".rex")) {
+				abs, _ := filepath.Abs(filepath.Join(dir, e.Name()))
+				return abs
+			}
 		}
 	}
 	return ""
@@ -480,6 +481,7 @@ func TestFormat_UnknownFormatDefaultsToWAV(t *testing.T) {
 	}
 	output, err := runChirashi(t,
 		"--format", "bogus",
+		"--output-dir", t.TempDir(),
 		wavPath,
 	)
 	if err != nil {

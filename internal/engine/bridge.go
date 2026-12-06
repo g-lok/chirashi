@@ -6,19 +6,6 @@ import (
 	"github.com/g-lok/chirashi/internal/engine/rex2"
 )
 
-func HasREX() bool { return true }
-
-func InitEngine(verbose bool) error {
-	if verbose {
-		fmt.Println("Pure Go REX2 decoder initialized")
-	}
-	return nil
-}
-
-func CloseEngine() error {
-	return nil
-}
-
 func RenderLoopPreview(fileData []byte, targetSampleRate, tempo int) (*SliceExtraction, error) {
 	f, err := rex2.DecodeOptions(fileData, true)
 	if err != nil {

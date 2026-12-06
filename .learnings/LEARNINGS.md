@@ -6,100 +6,6 @@ Corrections, insights, and knowledge gaps captured during development.
 
 ---
 
-## [LRN-20260915-RELEASE-CHECKSUMS] best_practice
-
-**Logged**: 2026-09-15T18:30:00Z
-**Priority**: high
-**Status**: resolved
-**Area**: release
-
-### Summary
-Stream release checksums via STDOUT during Homebrew/Scoop manifest updates
-
-### Details
-When updating downstream package manager repositories (Homebrew tap `chirashi.rb`, Scoop bucket `chirashi.json`), never download release archives (`.tar.gz` / `.zip`) to the local working directory. Use `gh release download <tag> -p "CHECKSUMS.txt" -O -` to output `CHECKSUMS.txt` directly to STDOUT in memory. This prevents leaving downloaded release archives in the local repository. Note: Generic `*.zip` must not be added to `.gitignore` because OP-XY presets use `.preset.zip`. Use `chirashi-*.zip` and `*.tar.gz` in `.gitignore` instead.
-
-### Metadata
-- Source: user_feedback
-- Related Files: .gitignore, .github/workflows/release.yml
-- Tags: release, github-cli, gitignore, package-managers
-
----
-
-## [LRN-20260817-OP1] insight
-
-**Logged**: 2026-08-17T19:00:00Z
-**Priority**: low
-**Status**: resolved
-**Area**: backend
-
-### Summary
-OP-1 original_folder constraints and behavior
-
-### Details
-The `original_folder` field in OP-1 metadata is used to group patches on the device. Hardware limits:
-- **Length**: 10 characters max.
-- **Characters**: Alphanumeric and basic separators only.
-- **Behavior**: If missing or invalid, the device uses standard factory categories. 
-`chirashi` now defaults to `chirashi` and provides a `--category` flag with automatic sanitization.
-
-### Metadata
-- Source: research
-- Related Files: internal/engine/encoder_op1.go, internal/engine/runner.go
-- Tags: op-1, metadata, categorization
-
----
-
-## [LRN-20260817-DT2] insight
-
-**Logged**: 2026-08-17T18:00:00Z
-**Priority**: low
-**Status**: resolved
-**Area**: backend
-
-### Summary
-Removed hardcoded name artifact in DT2 binary template
-
-### Details
-Reverse-engineered binary formats often contain strings from the original reference file. In `internal/engine/encoder_dt2pst.go`, the sequence `"SOLE DISPLAY"` was present in the bytecode header. While technically overwritten by dynamic logic, it created confusion and potential for partial name leakage if the overwrite logic failed.
-
-### Suggested Action
-Replace string literals in binary templates with `0x00` padding to clarify they are variable slots.
-
-### Metadata
-- Source: code_audit
-- Related Files: internal/engine/encoder_dt2pst.go
-- Tags: dt2, digitakt, binary-format
-
----
-
-## [LRN-20260817-BATCH] best_practice
-
-**Logged**: 2026-08-17T17:00:00Z
-**Priority**: high
-**Status**: promoted
-**Area**: backend
-
-### Summary
-Implemented fault-tolerant batch processing for directory conversion
-
-### Details
-When processing thousands of files (e.g., Rhythm Lab collection), a single corrupted or redirected download (HTML page) can halt the entire pipeline. 
-1. **Runner Fault Tolerance**: Wrapped file processing in a loop that logs errors to `os.Stderr` and continues.
-2. **Explicit Format Validation**: Added explicit detection for `<!DOCTYPE html>` to identify failed web downloads early.
-3. **Contextual Errors**: Enhanced errors to include the source filename in batch output.
-
-### Suggested Action
-Always prefer "log and continue" for batch CLI operations unless the error is systemic (e.g., Disk Full).
-
-### Metadata
-- Source: user_feedback
-- Related Files: internal/engine/runner.go, internal/engine/rex2/reader.go
-- Tags: batch-processing, robustness, fault-tolerance
-- Promoted: AGENTS.md, CHANGELOG.md
-
----
-
 ## [LRN-20260812-REX-CODE] insight
 
 **Logged**: 2026-08-12T12:05:00Z
@@ -141,6 +47,8 @@ Always use bit-by-bit bitstream comparison against known-good SDK files when mod
 
 ---
 
+---
+
 ## [LRN-20260812-V110] best_practice
 
 **Logged**: 2026-08-12T12:15:00Z
@@ -168,6 +76,8 @@ Verify XPM compatibility with MPC Software 2.11+.
 
 ---
 
+---
+
 ## [LRN-20260813-CI] correction
 
 **Logged**: 2026-08-13T20:25:00Z
@@ -192,6 +102,88 @@ Use single wildcard `sha256sum filename.*` or ignore missing files in CI scripts
 
 ---
 
+---
+
+## [LRN-20260817-BATCH] best_practice
+
+**Logged**: 2026-08-17T17:00:00Z
+**Priority**: high
+**Status**: promoted
+**Area**: backend
+
+### Summary
+Implemented fault-tolerant batch processing for directory conversion
+
+### Details
+When processing thousands of files (e.g., Rhythm Lab collection), a single corrupted or redirected download (HTML page) can halt the entire pipeline. 
+1. **Runner Fault Tolerance**: Wrapped file processing in a loop that logs errors to `os.Stderr` and continues.
+2. **Explicit Format Validation**: Added explicit detection for `<!DOCTYPE html>` to identify failed web downloads early.
+3. **Contextual Errors**: Enhanced errors to include the source filename in batch output.
+
+### Suggested Action
+Always prefer "log and continue" for batch CLI operations unless the error is systemic (e.g., Disk Full).
+
+### Metadata
+- Source: user_feedback
+- Related Files: internal/engine/runner.go, internal/engine/rex2/reader.go
+- Tags: batch-processing, robustness, fault-tolerance
+- Promoted: AGENTS.md, CHANGELOG.md
+
+---
+
+---
+
+## [LRN-20260817-DT2] insight
+
+**Logged**: 2026-08-17T18:00:00Z
+**Priority**: low
+**Status**: resolved
+**Area**: backend
+
+### Summary
+Removed hardcoded name artifact in DT2 binary template
+
+### Details
+Reverse-engineered binary formats often contain strings from the original reference file. In `internal/engine/encoder_dt2pst.go`, the sequence `"SOLE DISPLAY"` was present in the bytecode header. While technically overwritten by dynamic logic, it created confusion and potential for partial name leakage if the overwrite logic failed.
+
+### Suggested Action
+Replace string literals in binary templates with `0x00` padding to clarify they are variable slots.
+
+### Metadata
+- Source: code_audit
+- Related Files: internal/engine/encoder_dt2pst.go
+- Tags: dt2, digitakt, binary-format
+
+---
+
+---
+
+## [LRN-20260817-OP1] insight
+
+**Logged**: 2026-08-17T19:00:00Z
+**Priority**: low
+**Status**: resolved
+**Area**: backend
+
+### Summary
+OP-1 original_folder constraints and behavior
+
+### Details
+The `original_folder` field in OP-1 metadata is used to group patches on the device. Hardware limits:
+- **Length**: 10 characters max.
+- **Characters**: Alphanumeric and basic separators only.
+- **Behavior**: If missing or invalid, the device uses standard factory categories. 
+`chirashi` now defaults to `chirashi` and provides a `--category` flag with automatic sanitization.
+
+### Metadata
+- Source: research
+- Related Files: internal/engine/encoder_op1.go, internal/engine/runner.go
+- Tags: op-1, metadata, categorization
+
+---
+
+---
+
 ## [LRN-20260911-WAVEX] insight
 
 **Logged**: 2026-09-11T20:55:00Z
@@ -212,6 +204,30 @@ WAV files using the extensible header (`0xFFFE`) require parsing the 16-byte `Su
 - Source: feature_request
 - Related Files: internal/engine/reader_wav.go, internal/engine/reader_xrni.go
 - Tags: wav, audio-formats, extensible-header, float-audio
+
+---
+
+## [LRN-20260915-RELEASE-CHECKSUMS] best_practice
+
+**Logged**: 2026-09-15T18:30:00Z
+**Priority**: high
+**Status**: resolved
+**Area**: release
+
+### Summary
+Stream release checksums via STDOUT during Homebrew/Scoop manifest updates
+
+### Details
+When updating downstream package manager repositories (Homebrew tap `chirashi.rb`, Scoop bucket `chirashi.json`), never download release archives (`.tar.gz` / `.zip`) to the local working directory. Use `gh release download <tag> -p "CHECKSUMS.txt" -O -` to output `CHECKSUMS.txt` directly to STDOUT in memory. This prevents leaving downloaded release archives in the local repository. Note: Generic `*.zip` must not be added to `.gitignore` because OP-XY presets use `.preset.zip`. Use `chirashi-*.zip` and `*.tar.gz` in `.gitignore` instead.
+
+### Metadata
+- Source: user_feedback
+- Related Files: .gitignore, .github/workflows/release.yml
+- Tags: release, github-cli, gitignore, package-managers
+
+---
+
+---
 
 ## [LRN-20260927-001] correction
 
@@ -243,6 +259,8 @@ Found multiple bugs causing broken slices in Dirtywave M8 (WAV + cues) output:
 
 ---
 
+---
+
 ## [LRN-20260927-002] best_practice
 
 **Logged**: 2026-09-27T22:55:00Z
@@ -266,4 +284,71 @@ Use `--dry-run` in integration tests to verify transformation plans without disk
 - Tags: cli, diagnostic, dry-run
 - Promoted: AGENTS.md
 
+## [LRN-20261206-PCM] best_practice
+
+**Logged**: 2026-12-06T00:00:00Z
+**Priority**: high
+**Status**: promoted
+**Area**: backend | tests
+
+### Summary
+Symmetric PCM↔float scaling is mandatory for bit-exact audio round-trips
+
+### Details
+`PCMToFloat32` divided by `2^(n-1)` while `Float32ToPCM` multiplied by
+`2^(n-1)-1`. Decoding a 24-bit REX2, re-encoding it, and decoding again shifted
+307,139 of 614,442 samples by 1 LSB (max diff 1). The DWOP codec was blamed for
+months, but the codec was lossless — the error came from the normalization
+helpers. The same asymmetry existed in `EncodeWavContainer` (and 8-bit WAV used
+`*127 + 128`, producing 1..255 instead of 0..255).
+
+Rule: both directions must share `scale = 2^(n-1)`; encode side rounds with
+`math.Round` and clamps to `[-scale, scale-1]`. Exhaustive round-trip tests catch
+this in milliseconds; byte-level integration tests catch pipeline regressions.
+
+### Suggested Action
+- Never use `32767`/`8388607` as an encode scale when the matching decode uses
+  `32768`/`8388608`.
+- Add a decode→encode→decode integration test whenever a lossy container is
+  involved and assert identical PCM.
+
+### Metadata
+- Source: user_feedback
+- Related Files: internal/engine/rex2/types.go, internal/engine/encoder.go, internal/engine/rex2/types_test.go, tests/integration_test.go
+- Tags: rex2, pcm, scaling, regression, audio
+- Promoted: AGENTS.md, CHANGELOG.md
+
 ---
+
+## [LRN-20261206-PKGDOC] knowledge_gap
+
+**Logged**: 2026-12-06T00:00:00Z
+**Priority**: medium
+**Status**: promoted
+**Area**: docs
+
+### Summary
+pkg.go.dev shows "There is no documentation for this package" for CLI repos without a package doc comment
+
+### Details
+A `package main` module still gets a Documentation section on pkg.go.dev, but it
+is populated only from the package doc comment. Without `doc.go`, the page
+renders the README and a bare directory listing ("cmd" with an empty synopsis).
+Fix for CLI projects:
+
+1. `doc.go` at module root with `// Command <name> ...` and a synopsis in the
+   first sentence.
+2. One-line package comments for every non-internal package (`cmd`).
+3. Doc comments on exported identifiers (e.g. `Execute`).
+4. README with a `pkg.go.dev/badge/...` Go Reference badge so the two surfaces
+   link to each other.
+
+pkg.go.dev re-indexes on the next fetch request; new tags appear after the
+release is published. `go install <module>@latest` works regardless.
+
+### Metadata
+- Source: research
+- Related Files: doc.go, cmd/doc.go, internal/engine/doc.go, README.md
+- Tags: pkg.go.dev, documentation, cli, go-install
+- Promoted: README.md
+

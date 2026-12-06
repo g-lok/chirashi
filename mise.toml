@@ -8,42 +8,78 @@ description = "Build knowledge graph"
 run = "poetry run graphify ."
 
 [tasks.build]
-description = "Build native binary"
+description = "Build local binary at build/chirashi"
 run = """
-go build -ldflags="-s -w" -o chirashi .
+VERSION="$(sed -n 's/^var version = "\\(.*\\)"/\\1/p' cmd/root.go)"
+LDFLAGS="-s -w"
+if [ -n "$VERSION" ]; then LDFLAGS="$LDFLAGS -X github.com/g-lok/chirashi/cmd.version=$VERSION"; fi
+mkdir -p build
+CGO_ENABLED=0 go build -ldflags="$LDFLAGS" -o build/chirashi .
 """
+
+[tasks.install]
+description = "Install to GOPATH/bin via go install"
+run = "CGO_ENABLED=0 go install ."
 
 [tasks.test]
 description = "Run Go test suite"
-run = "go test ./..."
+run = "CGO_ENABLED=0 go test ./..."
+
+[tasks.lint]
+description = "Static analysis (go vet)"
+run = "go vet ./..."
+
+[tasks.check]
+description = "Lint + test"
+depends = ["lint", "test"]
 
 [tasks.build-release]
 description = "Build release archives for all platforms"
 run = """
-VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
+VERSION="$(sed -n 's/^var version = "\\(.*\\)"/\\1/p' cmd/root.go)"
+if [ -z "$VERSION" ]; then echo "could not read version from cmd/root.go" >&2; exit 1; fi
 LDFLAGS="-s -w -X github.com/g-lok/chirashi/cmd.version=$VERSION"
 mkdir -p build/releases
 
-echo "=== macOS amd64 ==="
-CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -ldflags="$LDFLAGS" -o build/releases/chirashi-$VERSION-darwin-amd64/chirashi .
-cd build/releases && tar czf chirashi-$VERSION-darwin-amd64.tar.gz chirashi-$VERSION-darwin-amd64/ && rm -rf chirashi-$VERSION-darwin-amd64 && cd ../..
+build_archive() {
+  GOOS="$1"; GOARCH="$2"; EXT="$3"
+  ARCHIVE="chirashi-$VERSION-$GOOS-$GOARCH"
+  CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -ldflags="$LDFLAGS" -o "build/releases/$ARCHIVE/chirashi$EXT" .
+  if [ "$GOOS" = "windows" ]; then
+    (cd build/releases && zip -qr "$ARCHIVE.zip" "$ARCHIVE/")
+  else
+    (cd build/releases && tar czf "$ARCHIVE.tar.gz" "$ARCHIVE/")
+  fi
+  rm -rf "build/releases/$ARCHIVE"
+}
 
-echo "=== macOS arm64 ==="
-CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -ldflags="$LDFLAGS" -o build/releases/chirashi-$VERSION-darwin-arm64/chirashi .
-cd build/releases && tar czf chirashi-$VERSION-darwin-arm64.tar.gz chirashi-$VERSION-darwin-arm64/ && rm -rf chirashi-$VERSION-darwin-arm64 && cd ../..
+build_archive darwin amd64 ""
+build_archive darwin arm64 ""
+build_archive linux amd64 ""
+build_archive linux arm64 ""
+build_archive windows amd64 ".exe"
 
-echo "=== Linux amd64 ==="
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="$LDFLAGS" -o build/releases/chirashi-$VERSION-linux-amd64/chirashi .
-cd build/releases && tar czf chirashi-$VERSION-linux-amd64.tar.gz chirashi-$VERSION-linux-amd64/ && rm -rf chirashi-$VERSION-linux-amd64 && cd ../..
-
-echo "=== Linux arm64 ==="
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="$LDFLAGS" -o build/releases/chirashi-$VERSION-linux-arm64/chirashi .
-cd build/releases && tar czf chirashi-$VERSION-linux-arm64.tar.gz chirashi-$VERSION-linux-arm64/ && rm -rf chirashi-$VERSION-linux-arm64 && cd ../..
-
-echo "=== Windows amd64 ==="
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="$LDFLAGS" -o build/releases/chirashi-$VERSION-windows-amd64/chirashi.exe .
-cd build/releases && zip -r chirashi-$VERSION-windows-amd64.zip chirashi-$VERSION-windows-amd64/ && rm -rf chirashi-$VERSION-windows-amd64 && cd ../..
-
+(cd build/releases && sha256sum chirashi-* > CHECKSUMS.txt)
 echo "=== Done ==="
 ls -lh build/releases/
+"""
+
+[tasks.release]
+description = "Tag the version in cmd/root.go and push the tag (triggers CI release)"
+run = """
+VERSION="$(sed -n 's/^var version = "\\(.*\\)"/\\1/p' cmd/root.go)"
+if [ -z "$VERSION" ]; then echo "could not read version from cmd/root.go" >&2; exit 1; fi
+if [ -n "$(jj diff --summary)" ]; then
+  echo "working copy is dirty; describe/commit the release first, then 'jj new'" >&2
+  exit 1
+fi
+if jj tag list | grep -q "^$VERSION:"; then
+  echo "tag $VERSION already exists" >&2
+  exit 1
+fi
+go vet ./...
+CGO_ENABLED=0 go test ./...
+jj tag set "$VERSION" -r @-
+jj git push --tag "$VERSION"
+echo "Pushed $VERSION; GitHub Actions will build the release."
 """

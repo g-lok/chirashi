@@ -27,8 +27,8 @@
 ## Tooling
 
 - [ ] `mise run graphify` task failing (needs Gemini API key for semantic extraction)
-- [ ] Add a `lint` task (golangci-lint)
-- [ ] Add a `release` task for cutting tags
+- [x] Add a `lint` task (`go vet`; golangci-lint optional)
+- [x] Add a `release` task for cutting tags (`mise run release`, uses `jj`)
 
 ## Documentation
 

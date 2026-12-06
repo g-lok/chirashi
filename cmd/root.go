@@ -9,7 +9,7 @@ import (
 )
 
 // Set at build time via -ldflags -X
-var version = "v1.8.0"
+var version = "v1.8.1"
 
 var (
 	inputFiles      []string
@@ -100,15 +100,6 @@ mono downmix, and slice grouping.`,
 			inputFiles = append(inputFiles, args...)
 		}
 
-		if engine.HasREX() {
-			if err := engine.InitEngine(verbose); err != nil {
-				return fmt.Errorf("failed to initialize REX SDK: %w", err)
-			}
-			defer engine.CloseEngine()
-		} else if verbose {
-			fmt.Println("REX SDK not available on this platform — REX/RX2/RCY input disabled")
-		}
-
 		pipelineConfig := engine.PipelineConfig{
 			InputFiles:      inputFiles,
 			InputDir:        inputDir,
@@ -143,6 +134,7 @@ mono downmix, and slice grouping.`,
 	},
 }
 
+// Execute runs the root command and exits with status 1 on error.
 func Execute() {
 	if rootCmd == nil {
 		return

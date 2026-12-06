@@ -1406,8 +1406,8 @@ func TestIntegration_Roundtrip_REX2_WAV_REX2(t *testing.T) {
 		t.Fatalf("Step 2 failed: %v\noutput: %s", err, string(out))
 	}
 
-	// Step 3: REX2 (roundtrip) -> console output (check slice count)
-	cmd3 := exec.Command(binaryPath, rx2RoundtripPath)
+	// Step 3: REX2 (roundtrip) -> WAV (check slice count from console output)
+	cmd3 := exec.Command(binaryPath, rx2RoundtripPath, "-o", filepath.Join(dir, "step3.wav"))
 	out, err := cmd3.CombinedOutput()
 	if err != nil {
 		t.Fatalf("Step 3 failed: %v\noutput: %s", err, string(out))
@@ -1450,12 +1450,48 @@ func TestIntegration_Roundtrip_WAV_AIFF_WAV(t *testing.T) {
 	}
 
 	// 4. Verify slice count
-	cmd3 := exec.Command(binaryPath, endWavPath)
+	cmd3 := exec.Command(binaryPath, endWavPath, "-o", filepath.Join(dir, "verify.wav"))
 	out, err := cmd3.CombinedOutput()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(out), "Slices: 10") {
 		t.Errorf("AIFF roundtrip slice count mismatch: %s", string(out))
+	}
+}
+
+// TestIntegration_REX2ReencodePCMExact is a regression test for asymmetric
+// PCM↔float scaling: decoding a REX2, re-encoding it, and decoding again must
+// reproduce the identical PCM stream, bit for bit.
+func TestIntegration_REX2ReencodePCMExact(t *testing.T) {
+	if binaryPath == "" {
+		t.Skip("binary not found")
+	}
+	src := findTestREX()
+	if src == "" {
+		t.Skip("no REX2 sample found")
+	}
+
+	for _, depth := range []string{"16", "24"} {
+		t.Run("depth-"+depth, func(t *testing.T) {
+			dir := t.TempDir()
+			direct := filepath.Join(dir, "direct.wav")
+			encoded := filepath.Join(dir, "reencoded.rx2")
+			decoded := filepath.Join(dir, "decoded.wav")
+
+			if out, err := runChirashi(t, src, "-s", "44100", "-b", depth, "-o", direct); err != nil {
+				t.Fatalf("direct conversion failed: %v\n%s", err, out)
+			}
+			if out, err := runChirashi(t, src, "-f", "rx2", "-o", encoded); err != nil {
+				t.Fatalf("rx2 encode failed: %v\n%s", err, out)
+			}
+			if out, err := runChirashi(t, encoded, "-s", "44100", "-b", depth, "-o", decoded); err != nil {
+				t.Fatalf("rx2 decode failed: %v\n%s", err, out)
+			}
+
+			if err := compareWAVPCM(direct, decoded, 0); err != nil {
+				t.Fatalf("PCM drift after REX2 re-encode (want bit-exact): %v", err)
+			}
+		})
 	}
 }

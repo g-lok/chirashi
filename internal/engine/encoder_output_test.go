@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/g-lok/chirashi/internal/engine/rex2"
 )
 
 func testExtraction() *SliceExtraction {
@@ -790,3 +792,72 @@ func TestOutputBaseNameSuffix(t *testing.T) {
 	}
 }
 
+// seekBuffer adapts bytes.Buffer to io.WriteSeeker for sequential writers.
+type seekBuffer struct{ *bytes.Buffer }
+
+func (s seekBuffer) Seek(int64, int) (int64, error) { return 0, nil }
+
+// pcmSamplesPerDepth returns signed PCM fixtures that are in range for a depth.
+func pcmSamplesPerDepth(depth int) []int32 {
+	switch depth {
+	case 8:
+		return []int32{0, 1, -1, 127, -128, 64, -64}
+	case 24:
+		return []int32{0, 1, -1, 8388607, -8388608, 33151, -33151, 123456}
+	default:
+		return []int32{0, 1, -1, 32767, -32768, 12345, -12345}
+	}
+}
+
+// TestEncodeWavContainerPCMExact verifies that float samples produced by
+// REX2 decoding are written back to WAV without losing a single LSB.
+func TestEncodeWavContainerPCMExact(t *testing.T) {
+	for _, depth := range []int{8, 16, 24} {
+		samples := pcmSamplesPerDepth(depth)
+		interleaved := make([]float32, len(samples))
+		for i, s := range samples {
+			interleaved[i] = rex2.PCMToFloat32(s, depth)
+		}
+
+		ext := &SliceExtraction{
+			Metadata:    RexMetadata{SampleRate: 44100, Channels: 1, BitDepth: depth},
+			Interleaved: interleaved,
+			TotalFrames: len(samples),
+		}
+
+		buf := seekBuffer{bytes.NewBuffer(nil)}
+		if err := EncodeWavContainer(buf, ext, depth); err != nil {
+			t.Fatalf("depth=%d: EncodeWavContainer: %v", depth, err)
+		}
+		data := buf.Bytes()
+
+		idx := bytes.Index(data, []byte("data"))
+		if idx < 0 {
+			t.Fatalf("depth=%d: no data chunk", depth)
+		}
+		payload := data[idx+8:]
+		wantLen := len(samples) * (depth / 8)
+		if len(payload) < wantLen {
+			t.Fatalf("depth=%d: data chunk too short: %d < %d", depth, len(payload), wantLen)
+		}
+
+		for i, want := range samples {
+			var got int32
+			switch depth {
+			case 8:
+				got = int32(payload[i]) - 128
+			case 24:
+				b := payload[i*3 : i*3+3]
+				got = int32(b[0]) | int32(b[1])<<8 | int32(b[2])<<16
+				if got&0x800000 != 0 {
+					got |= ^0xFFFFFF
+				}
+			default:
+				got = int32(int16(binary.LittleEndian.Uint16(payload[i*2 : i*2+2])))
+			}
+			if got != want {
+				t.Fatalf("depth=%d sample %d: got %d, want %d", depth, i, got, want)
+			}
+		}
+	}
+}
