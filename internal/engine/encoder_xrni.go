@@ -17,11 +17,10 @@ func EncodeXRNI(w io.Writer, extraction *SliceExtraction, name string) error {
 	}
 
 	slices := splitExtractionIntoSlices(extraction)
-	if len(slices) > 128 {
-		slices = slices[:128]
-	}
-
 	baseNote := 36
+	if len(slices) > 128-baseNote {
+		return fmt.Errorf("cannot encode XRNI: %d slices exceeds MIDI range from note %d", len(slices), baseNote)
+	}
 
 	monoWAV, err := monolithicWAV(extraction)
 	if err != nil {

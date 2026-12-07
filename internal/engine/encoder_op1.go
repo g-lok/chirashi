@@ -11,6 +11,9 @@ func EncodeOP1AIF(w io.Writer, extraction *SliceExtraction, name, category strin
 	if extraction == nil || len(extraction.Interleaved) == 0 {
 		return fmt.Errorf("cannot encode OP-1 AIFF: extraction data is empty")
 	}
+	if len(extraction.CuePoints) > 24 {
+		return fmt.Errorf("cannot encode OP-1 AIFF: %d slices exceeds OP-1 drum kit limit of 24", len(extraction.CuePoints))
+	}
 
 	channels := extraction.Metadata.Channels
 	sampleRate := extraction.Metadata.SampleRate

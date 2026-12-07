@@ -12,6 +12,14 @@ type InputReader interface {
 	SupportedExtensions() []string
 }
 
+// PathReader is an optional interface for formats whose mapping file
+// references companion files (currently .eldrum). The runner prefers ReadPath
+// when a reader implements it.
+type PathReader interface {
+	InputReader
+	ReadPath(path string, targetSampleRate int) ([]SliceExtraction, error)
+}
+
 var readers []InputReader
 
 func RegisterReader(r InputReader) {

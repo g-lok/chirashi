@@ -42,15 +42,15 @@ type SliceSummary struct {
 }
 
 type FileDiagnostic struct {
-	FilePath            string                 `json:"file_path" yaml:"file_path"`
-	Format              string                 `json:"format" yaml:"format"`
-	FileSizeBytes       int64                  `json:"file_size_bytes" yaml:"file_size_bytes"`
-	Audio               AudioProperties        `json:"audio" yaml:"audio"`
-	Tempo               TempoProperties        `json:"tempo" yaml:"tempo"`
-	SliceRegions        SliceSummary           `json:"slice_regions" yaml:"slice_regions"`
-	FormatDetails       map[string]interface{} `json:"format_details,omitempty" yaml:"format_details,omitempty"`
-	QuirksAndLimit      []string               `json:"quirks_and_limitations,omitempty" yaml:"quirks_and_limitations,omitempty"`
-	SampleReferences    []map[string]interface{} `json:"sample_references,omitempty" yaml:"sample_references,omitempty"`
+	FilePath         string                   `json:"file_path" yaml:"file_path"`
+	Format           string                   `json:"format" yaml:"format"`
+	FileSizeBytes    int64                    `json:"file_size_bytes" yaml:"file_size_bytes"`
+	Audio            AudioProperties          `json:"audio" yaml:"audio"`
+	Tempo            TempoProperties          `json:"tempo" yaml:"tempo"`
+	SliceRegions     SliceSummary             `json:"slice_regions" yaml:"slice_regions"`
+	FormatDetails    map[string]interface{}   `json:"format_details,omitempty" yaml:"format_details,omitempty"`
+	QuirksAndLimit   []string                 `json:"quirks_and_limitations,omitempty" yaml:"quirks_and_limitations,omitempty"`
+	SampleReferences []map[string]interface{} `json:"sample_references,omitempty" yaml:"sample_references,omitempty"`
 }
 
 type SplitPlan struct {
@@ -61,15 +61,15 @@ type SplitPlan struct {
 }
 
 type OutputPlan struct {
-	TargetFormat    string      `json:"target_format" yaml:"target_format"`
-	OutputChannels  int         `json:"output_channels" yaml:"output_channels"`
-	ChannelAction   string      `json:"channel_action" yaml:"channel_action"`
+	TargetFormat     string      `json:"target_format" yaml:"target_format"`
+	OutputChannels   int         `json:"output_channels" yaml:"output_channels"`
+	ChannelAction    string      `json:"channel_action" yaml:"channel_action"`
 	OutputSampleRate int         `json:"output_sample_rate_hz" yaml:"output_sample_rate_hz"`
 	SampleRateAction string      `json:"sample_rate_action" yaml:"sample_rate_action"`
-	OutputBitDepth  int         `json:"output_bit_depth" yaml:"output_bit_depth"`
-	TotalOutputFiles int        `json:"total_output_files" yaml:"total_output_files"`
-	Splits          []SplitPlan `json:"splits,omitempty" yaml:"splits,omitempty"`
-	Warnings        []string    `json:"warnings,omitempty" yaml:"warnings,omitempty"`
+	OutputBitDepth   int         `json:"output_bit_depth" yaml:"output_bit_depth"`
+	TotalOutputFiles int         `json:"total_output_files" yaml:"total_output_files"`
+	Splits           []SplitPlan `json:"splits,omitempty" yaml:"splits,omitempty"`
+	Warnings         []string    `json:"warnings,omitempty" yaml:"warnings,omitempty"`
 }
 
 type DryRunReport struct {
@@ -94,7 +94,7 @@ func FormatTimestamp(frameOffset, sampleRate int) string {
 
 func BuildFileDiagnostic(fileData []byte, sourcePath string, cfg PipelineConfig, extraction []SliceExtraction) FileDiagnostic {
 	ext := strings.ToLower(filepath.Ext(sourcePath))
-	
+
 	diag := FileDiagnostic{
 		FilePath:      sourcePath,
 		Format:        detectFormatName(ext, fileData),
@@ -132,9 +132,9 @@ func BuildFileDiagnostic(fileData []byte, sourcePath string, cfg PipelineConfig,
 
 	// Tempo
 	diag.Tempo = TempoProperties{
-		BPM:           extraction[0].Metadata.Tempo,
-		OriginalBPM:   extraction[0].Metadata.OriginalTempo,
-		PPQLength:     extraction[0].Metadata.PPQLength,
+		BPM:         extraction[0].Metadata.Tempo,
+		OriginalBPM: extraction[0].Metadata.OriginalTempo,
+		PPQLength:   extraction[0].Metadata.PPQLength,
 	}
 	if extraction[0].Metadata.TimeSignNom > 0 {
 		diag.Tempo.TimeSignature = fmt.Sprintf("%d/%d", extraction[0].Metadata.TimeSignNom, extraction[0].Metadata.TimeSignDenom)
@@ -143,7 +143,7 @@ func BuildFileDiagnostic(fileData []byte, sourcePath string, cfg PipelineConfig,
 	// Slices
 	diag.SliceRegions.TotalCount = len(extraction[0].CuePoints)
 	diag.SliceRegions.Type = "embedded_single_file"
-	
+
 	// If multi-slice extraction, it might be a container
 	if len(extraction) > 1 {
 		diag.SliceRegions.TotalCount = len(extraction)
@@ -159,7 +159,7 @@ func BuildFileDiagnostic(fileData []byte, sourcePath string, cfg PipelineConfig,
 			if i+1 < len(m.CuePoints) {
 				end = int(m.CuePoints[i+1].Position)
 			}
-			
+
 			diag.SliceRegions.List = append(diag.SliceRegions.List, SliceRegion{
 				SliceID:      i + 1,
 				StartFrame:   start,
@@ -216,11 +216,9 @@ func BuildFileDiagnostic(fileData []byte, sourcePath string, cfg PipelineConfig,
 	}
 
 	// Add quirks/limitations
-	if cfg.Format == "pti" && diag.SliceRegions.TotalCount > 48 {
-		diag.QuirksAndLimit = append(diag.QuirksAndLimit, "PTI hardware limit is 48 slices; output will be split")
-	}
-	if cfg.Format == "aif-op1" && diag.SliceRegions.TotalCount > 24 {
-		diag.QuirksAndLimit = append(diag.QuirksAndLimit, "OP-1 drum kit limit is 24 slices; output will be split")
+	if limit := deviceMaxSlices[cfg.Format]; limit > 0 && diag.SliceRegions.TotalCount > limit {
+		diag.QuirksAndLimit = append(diag.QuirksAndLimit,
+			fmt.Sprintf("%s output limit is %d slices; output will be split", strings.ToUpper(cfg.Format), limit))
 	}
 
 	return diag
@@ -250,6 +248,8 @@ func detectFormatName(ext string, data []byte) string {
 		return "Ableton Drum Rack ADG"
 	case ".dt2pst":
 		return "Digitakt II Preset"
+	case ".eldrum":
+		return "Elektron Tonverk Drum Set"
 	case ".pti":
 		return "Polyend Tracker Sample"
 	case ".ot":
@@ -287,7 +287,7 @@ func PrintReport(report interface{}, jsonMode bool) {
 
 func printYAML(v interface{}, indent int) {
 	prefix := strings.Repeat("  ", indent)
-	
+
 	switch val := v.(type) {
 	case DryRunReport:
 		fmt.Println("input:")
@@ -414,9 +414,16 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 	if cfg.BitRate > 0 {
 		plan.OutputBitDepth = cfg.BitRate
 	}
+	if cfg.Format == "eldrum" {
+		plan.OutputChannels = 1
+		plan.OutputSampleRate = eldrumSampleRate
+		plan.OutputBitDepth = eldrumBitDepth
+	}
 
 	// Channel action
-	if cfg.Mono || cfg.Format == "pti" {
+	if cfg.Format == "eldrum" {
+		plan.ChannelAction = "downmix to mono (Tonverk)"
+	} else if cfg.Mono || cfg.Format == "pti" {
 		plan.ChannelAction = "downmix to mono"
 		if cfg.MonoMode != "" {
 			plan.ChannelAction += fmt.Sprintf(" (%s)", cfg.MonoMode)
@@ -426,7 +433,9 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 	}
 
 	// Sample rate action
-	if cfg.SampleRate > 0 {
+	if cfg.Format == "eldrum" {
+		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Tonverk)", eldrumSampleRate)
+	} else if cfg.SampleRate > 0 {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz", cfg.SampleRate)
 	} else {
 		plan.SampleRateAction = fmt.Sprintf("pass-through (%d Hz)", first.Metadata.SampleRate)
@@ -444,7 +453,7 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 	for i, c := range chunks {
 		suffix := splitSuffix(i, len(chunks), cfg.Format, nameLimit)
 		baseName := outputBaseName(sourcePath, cfg, suffix, cfg.Format, bpmPrefixStr)
-		
+
 		ext := "." + cfg.Format
 		if cfg.Format == "aif-op1" {
 			ext = ".aif"
@@ -454,6 +463,9 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 			ext = ".sxt"
 		} else if cfg.Format == "sp404mk2" {
 			ext = ".wav"
+		} else if cfg.Format == "eldrum" {
+			kit := sanitizeELDrumKitName(filepath.Base(baseName))
+			ext = "/" + kit + ".eldrum"
 		}
 
 		endSlice := startSlice + len(c.CuePoints) - 1

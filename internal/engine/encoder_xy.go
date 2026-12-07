@@ -16,7 +16,7 @@ func EncodeXYPreset(w io.Writer, extraction *SliceExtraction) error {
 
 	slices := splitExtractionIntoSlices(extraction)
 	if len(slices) > 24 {
-		slices = slices[:24]
+		return fmt.Errorf("cannot encode XY preset: %d slices exceeds OP-XY limit of 24", len(slices))
 	}
 
 	patchJSON := buildXYPatchJSON(slices)

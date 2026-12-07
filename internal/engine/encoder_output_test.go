@@ -422,6 +422,7 @@ func TestFileNameLimit(t *testing.T) {
 		{"als", 255},
 		{"adg", 255},
 		{"dt2pst", 12},
+		{"eldrum", 16},
 	}
 	for _, tt := range tests {
 		got := fileNameLimit(tt.format)
@@ -682,20 +683,48 @@ func TestEncodeOT_Basic(t *testing.T) {
 }
 
 func TestDeviceMaxSlices(t *testing.T) {
-	if deviceMaxSlices["xrni"] != 128 {
-		t.Fatal("xrni max slices should be 128")
+	tests := map[string]int{
+		"xrni":        92,
+		"adg":         92,
+		"aif":         0,
+		"adv":         0,
+		"pti":         48,
+		"ot":          64,
+		"xy":          24,
+		"dt2pst":      64,
+		"el":          64,
+		"eldrum":      8,
+		"sp404":       160,
+		"sp404mk2":    160,
+		"pgm":         64,
+		"sxt":         104,
+		"nnxt":        104,
+		"xpm":         128,
+		"multisample": 104,
+		"bw":          104,
+		"rx2":         1024,
 	}
-	if deviceMaxSlices["adg"] != 128 {
-		t.Fatal("adg max slices should be 128")
+	for format, want := range tests {
+		if got := deviceMaxSlices[format]; got != want {
+			t.Errorf("deviceMaxSlices[%q] = %d, want %d", format, got, want)
+		}
 	}
-	if deviceMaxSlices["aif"] != 0 {
-		t.Fatal("aif should have unlimited slices")
+}
+
+func TestCanonicalFormat(t *testing.T) {
+	tests := map[string]string{
+		"sp404mk2": "sp404",
+		"nnxt":     "sxt",
+		"bw":       "multisample",
+		"simpler":  "adv",
+		"txw":      "tx16w",
+		"eldrum":   "eldrum",
+		" WAV ":    "wav",
 	}
-	if deviceMaxSlices["adv"] != 0 {
-		t.Fatal("adv should have unlimited slices")
-	}
-	if deviceMaxSlices["pti"] != 48 {
-		t.Fatal("pti max slices should be 48")
+	for in, want := range tests {
+		if got := canonicalFormat(in); got != want {
+			t.Errorf("canonicalFormat(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 
@@ -859,5 +888,37 @@ func TestEncodeWavContainerPCMExact(t *testing.T) {
 				t.Fatalf("depth=%d sample %d: got %d, want %d", depth, i, got, want)
 			}
 		}
+	}
+}
+
+// TestEncodeWavContainer_OddDataPad verifies RIFF word alignment for 24-bit
+// mono audio with an odd frame count. The following cue chunk must remain
+// parseable; without a pad byte its ID shifts by one and markers vanish.
+func TestEncodeWavContainer_OddDataPad(t *testing.T) {
+	pcm := make([]float32, 101) // odd frames, mono => odd data size
+	for i := range pcm {
+		pcm[i] = float32(i) / 200.0
+	}
+	ext := &SliceExtraction{
+		Metadata:    RexMetadata{SampleRate: 48000, Channels: 1, BitDepth: 24},
+		CuePoints:   []WavCueMarker{{SliceID: 0, Position: 0}, {SliceID: 1, Position: 51}},
+		Interleaved: pcm,
+		TotalFrames: len(pcm),
+	}
+
+	var buf bytes.Buffer
+	if err := EncodeWavContainer(&writeSeekBuffer{Buffer: &buf}, ext, 24); err != nil {
+		t.Fatalf("EncodeWavContainer: %v", err)
+	}
+
+	slices, err := (&WAVReader{}).Read(buf.Bytes(), 0)
+	if err != nil {
+		t.Fatalf("WAVReader: %v", err)
+	}
+	if len(slices) != 2 {
+		t.Fatalf("decoded %d slices, want 2 (cue chunk shifted?)", len(slices))
+	}
+	if slices[0].TotalFrames != 51 || slices[1].TotalFrames != 50 {
+		t.Errorf("slice frames = %d/%d, want 51/50", slices[0].TotalFrames, slices[1].TotalFrames)
 	}
 }

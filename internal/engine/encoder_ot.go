@@ -17,6 +17,9 @@ func EncodeOT(w io.Writer, extraction *SliceExtraction, bpm float64) error {
 	if extraction == nil || len(extraction.Interleaved) == 0 {
 		return fmt.Errorf("cannot encode OT: extraction data is empty")
 	}
+	if len(extraction.CuePoints) > 64 {
+		return fmt.Errorf("cannot encode OT: %d slices exceeds Octatrack limit of 64", len(extraction.CuePoints))
+	}
 
 	totalSamples := len(extraction.Interleaved)
 	channels := extraction.Metadata.Channels

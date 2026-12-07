@@ -28,6 +28,9 @@ func EncodeDT2Preset(w io.Writer, extraction *SliceExtraction, name string) erro
 	if extraction == nil || len(extraction.Interleaved) == 0 {
 		return fmt.Errorf("cannot encode DT2 preset: extraction data is empty")
 	}
+	if len(extraction.CuePoints) > 64 {
+		return fmt.Errorf("cannot encode DT2 preset: %d slices exceeds Digitakt II limit of 64", len(extraction.CuePoints))
+	}
 
 	payloadName := sanitizeDT2Name(name)
 	if payloadName == "" {

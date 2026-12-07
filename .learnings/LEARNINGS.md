@@ -352,3 +352,36 @@ release is published. `go install <module>@latest` works regardless.
 - Tags: pkg.go.dev, documentation, cli, go-install
 - Promoted: README.md
 
+
+---
+
+## [LRN-20261206-SPLIT-O] insight
+
+**Logged**: 2026-12-06T17:30:00Z
+**Priority**: critical
+**Status**: promoted
+**Area**: backend
+
+### Summary
+Implicit device-limit splits with `-o` overwrote earlier chunks
+
+### Details
+`outputBaseName` only added chunk suffixes when `cfg.SliceLimit > 0`.
+Formats with a `deviceMaxSlices` cap (e.g. `dt2pst`, `eldrum`) can split even
+when the user did not pass `-l`, because the runner raises the local split
+limit to the device cap. With `-o out/kit`, every chunk then resolved to the
+same base path and later writes replaced earlier ones, silently losing audio.
+
+Fix: treat the output path as a single-file target only when `suffix == ""`.
+Whenever the runner produced more than one chunk, use the path as a base
+pattern and append `_01`, `_02`, ... regardless of whether `-l` was explicit.
+
+### Suggested Action
+Any test for a split-capable format must cover `-o` without `-l` and assert
+that chunk count and total slice count are preserved.
+
+### Metadata
+- Source: implementation
+- Related Files: internal/engine/runner.go, tests/eldrum_test.go
+- Tags: output-path, splitting, device-limits, data-loss
+- Promoted: docs/device-slice-limits.md, AGENTS.md

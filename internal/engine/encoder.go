@@ -40,7 +40,15 @@ func EncodeWavContainer(w io.WriteSeeker, extraction *SliceExtraction, targetBit
 	numCuePoints := len(extraction.CuePoints)
 	cueChunkDataSize := 4 + numCuePoints*24
 
-	totalSize := 12 + 24 + 8 + dataSize + 8 + cueChunkDataSize
+	// RIFF chunks are word-aligned: an odd-sized data chunk needs one pad byte
+	// before the next chunk header. Without it, readers (including chirashi's
+	// own WAV cue parser) see a one-byte-shifted chunk ID.
+	dataPad := 0
+	if dataSize%2 == 1 {
+		dataPad = 1
+	}
+
+	totalSize := 12 + 24 + 8 + dataSize + dataPad + 8 + cueChunkDataSize
 	riffSize := uint32(totalSize - 8)
 
 	w.Write([]byte("RIFF"))
@@ -83,6 +91,12 @@ func EncodeWavContainer(w io.WriteSeeker, extraction *SliceExtraction, targetBit
 		}
 	}
 
+	if dataPad == 1 {
+		if _, err := w.Write([]byte{0}); err != nil {
+			return err
+		}
+	}
+
 	if numCuePoints > 0 {
 		w.Write([]byte("cue "))
 		binary.Write(w, binary.LittleEndian, uint32(cueChunkDataSize))
@@ -90,7 +104,7 @@ func EncodeWavContainer(w io.WriteSeeker, extraction *SliceExtraction, targetBit
 		for _, cp := range extraction.CuePoints {
 			binary.Write(w, binary.LittleEndian, uint32(cp.SliceID+1)) // dwName: 1-based
 			binary.Write(w, binary.LittleEndian, cp.Position)          // dwPosition: sample offset (M8: data-relative)
-			w.Write([]byte("data"))                                     // fccChunk: always "data"
+			w.Write([]byte("data"))                                    // fccChunk: always "data"
 			binary.Write(w, binary.LittleEndian, uint32(0))            // dwChunkStart: 0 (M8 compatible)
 			binary.Write(w, binary.LittleEndian, uint32(0))            // dwBlockStart: 0
 			binary.Write(w, binary.LittleEndian, cp.Position)          // dwSampleOffset: frame index

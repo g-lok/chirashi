@@ -13,6 +13,12 @@ func EncodeDrumRackADG(w io.Writer, slices []SliceExtraction, samplePaths []stri
 	if len(samplePaths) != len(slices) {
 		return fmt.Errorf("cannot encode ADG: %d slices but %d paths", len(slices), len(samplePaths))
 	}
+	if baseNote < 0 || baseNote > 127 {
+		return fmt.Errorf("cannot encode ADG: invalid base note %d", baseNote)
+	}
+	if len(slices) > 128-baseNote {
+		return fmt.Errorf("cannot encode ADG: %d slices exceeds MIDI range from note %d", len(slices), baseNote)
+	}
 
 	xml := buildDrumRackXML(slices, samplePaths, baseNote)
 	return writeGZip(w, xml)
@@ -96,5 +102,3 @@ func buildDrumRackXML(slices []SliceExtraction, samplePaths []string, baseNote i
 
 	return buf.String()
 }
-
-

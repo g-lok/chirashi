@@ -5,6 +5,43 @@ All notable changes to chirashi will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-06
+
+### Added
+
+- **Elektron Tonverk drum sets (`.eldrum`)**: new encoder writes a
+  `<kit>/<kit>.eldrum` TOML mapping plus per-slice WAVs at fixed pitches
+  `60, 62, 64, 65, 67, 69, 71, 72`. Inputs with more than 8 slices are split
+  into multiple kits; nothing is truncated.
+- **`.eldrum` reader**: parses the mapping and loads companion WAVs relative to
+  the mapping file, sorting zones by pitch.
+- **Device slice limit table**: `deviceMaxSlices` now covers every output
+  format, including aliases (`sp404mk2`, `nnxt`, `bw`, `simpler`, `txw`).
+  Limits are canonicalised before dispatch so aliases cannot bypass them.
+- **No-loss splitting guarantees**: runners split oversized input before
+  encoding; encoders return errors instead of silently truncating.
+- **Docs**: `docs/device-slice-limits.md` documents the full limit table and
+  rules. README gained a Tonverk section and corrected XRNI/ADG/NN-XT limits.
+
+### Changed
+
+- **XRNI / ADG limits**: 92 slices (MIDI notes 36..127), down from a
+  misleading 128.
+- **NN-XT / Bitwig multisample limits**: 104 slices (MIDI notes 24..127).
+- **Tonverk output spec**: 48 kHz, 24-bit, mono. `-s`, `-b`, and `-m` cannot
+  override these hardware requirements.
+- **Tonverk kit names**: sanitised and truncated to 16 characters.
+
+### Fixed
+
+- **WAV cue chunk alignment**: `EncodeWavContainer` now pads odd-sized 24-bit
+  data chunks to a word boundary. Without the pad byte the following `cue `
+  chunk was shifted by one byte, so cue markers disappeared when 24-bit audio
+  had an odd frame count (common with Tonverk output).
+- **Silent truncation removed** from PGM, SP-404, SXT, XPM, XRNI, XY, EL, OT,
+  PTI, DT2, OP-1, ADG, and multisample encoders. Oversized direct encoder
+  calls now fail with a clear error.
+
 ## [1.8.1] - 2026-12-06
 
 ### Fixed

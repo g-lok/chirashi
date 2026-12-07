@@ -29,7 +29,7 @@ func EncodeSP404(baseDir string, extraction *SliceExtraction, name string, targe
 	}
 
 	if len(slices) > 160 {
-		slices = slices[:160] // SP-404 MKII project limit: 10 banks * 16 pads = 160
+		return fmt.Errorf("cannot encode SP-404: %d slices exceeds MKII project limit of 160", len(slices))
 	}
 
 	importDir := filepath.Join(baseDir, "ROLAND", "SP-404MK2", "IMPORT")

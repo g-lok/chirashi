@@ -17,7 +17,7 @@ func EncodePGM(w io.Writer, extraction *SliceExtraction, name string) error {
 	}
 
 	if len(slices) > 64 {
-		slices = slices[:64] // MPC 1000/500/2500 limit: 64 pads (Banks A-D)
+		return fmt.Errorf("cannot encode PGM: %d slices exceeds MPC legacy limit of 64", len(slices))
 	}
 
 	if name == "" {

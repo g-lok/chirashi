@@ -2,21 +2,22 @@ package engine
 
 import (
 	"encoding/xml"
+	"fmt"
 	"io"
 )
 
 type xpmLayer struct {
-	Number      int    `xml:"number,attr"`
-	Active      bool   `xml:"Active"`
+	Number      int     `xml:"number,attr"`
+	Active      bool    `xml:"Active"`
 	Volume      float64 `xml:"Volume"`
 	Pan         float64 `xml:"Pan"`
 	Pitch       float64 `xml:"Pitch"`
-	SampleName  string `xml:"SampleName"`
-	SampleStart int    `xml:"SampleStart"`
-	SampleEnd   int    `xml:"SampleEnd"`
-	LoopStart   int    `xml:"LoopStart"`
-	LoopEnd     int    `xml:"LoopEnd"`
-	LoopMode    int    `xml:"LoopMode"` // 0=off
+	SampleName  string  `xml:"SampleName"`
+	SampleStart int     `xml:"SampleStart"`
+	SampleEnd   int     `xml:"SampleEnd"`
+	LoopStart   int     `xml:"LoopStart"`
+	LoopEnd     int     `xml:"LoopEnd"`
+	LoopMode    int     `xml:"LoopMode"` // 0=off
 }
 
 type xpmLayers struct {
@@ -29,9 +30,9 @@ type xpmInstrument struct {
 }
 
 type xpmProgram struct {
-	Type         string          `xml:"type,attr"`
-	ProgramName  string          `xml:"ProgramName"`
-	Instruments  []xpmInstrument `xml:"Instruments>Instrument"`
+	Type        string          `xml:"type,attr"`
+	ProgramName string          `xml:"ProgramName"`
+	Instruments []xpmInstrument `xml:"Instruments>Instrument"`
 }
 
 type xpmObject struct {
@@ -43,6 +44,10 @@ type xpmObject struct {
 // EncodeXPM writes an Akai MPC modern drum program (.xpm).
 // It maps each slice to a pad (Instrument 1-128).
 func EncodeXPM(w io.Writer, extraction *SliceExtraction, wavName string, programName string) error {
+	if len(extraction.CuePoints) > 128 {
+		return fmt.Errorf("cannot encode XPM: %d slices exceeds MPC limit of 128", len(extraction.CuePoints))
+	}
+
 	obj := xpmObject{
 		Version: "2.0",
 		Program: xpmProgram{

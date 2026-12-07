@@ -231,11 +231,12 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | RCY               | `.rcy`                   | All      | Pure Go parser (ReCycle document)                                                          |
 | Renoise XRNI      | `.xrni`                  | All      | ZIP container, pure Go parser                                                              |
 | Ableton Simpler   | `.adv`                   | All      | needs `--library-path` for sample resolution                                               |
-| Ableton Drum Rack | `.adg`                   | All      | needs `--library-path`; 128 pads max, auto-splits                                          |
+| Ableton Drum Rack | `.adg`                   | All      | needs `--library-path`; 92 pads max, auto-splits                                           |
 | Ableton Live Set  | `.als`                   | All      | needs `--library-path`                                                                     |
 | Simpler (legacy)  | `.simpler`               | All      | alias for `.adv`                                                                           |
 | Polyend Tracker   | `.pti`                   | All      | pure Go parser                                                                             |
 | Octatrack         | `.ot`                    | All      | reads `.ot` sidecar + companion `.wav`                                                     |
+| Elektron Tonverk  | `.eldrum`                | All      | reads drum-set TOML + companion WAVs from same folder                                     |
 | OP-XY             | `.xy`                    | All      | ZIP container (patch.json + per-slice WAVs)                                                |
 | Bitwig Studio     | `.multisample`          | All      | ZIP container (multisample.xml + WAVs)                                                     |
 | Akai MPC          | `.xpm`                   | All      | reads Akai MPC drum programs (XPM)                         |
@@ -256,18 +257,19 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | AIFF                  | `aif`     | `.aif`                 | —            | IFF format with MARK chunk                            |
 | AIFF (.aiff)          | `aiff`    | `.aiff`                | —            | Same as `aif`, different extension                    |
 | OP-1 AIFF             | `aif-op1` | `.aif`                 | 24 slices    | TE OP-1 drum kit with APPL metadata                   |
-| Renoise XRNI          | `xrni`    | `.xrni`                | 128          | ZIP with Instrument.xml + PCM WAV                     |
+| Renoise XRNI          | `xrni`    | `.xrni`                | 92           | ZIP with Instrument.xml + PCM WAV; notes 36..127      |
 | Polyend Tracker       | `pti`     | `.pti`                 | 48           | Embedded PCM, auto-splits if >48                      |
 | Octatrack             | `ot`      | `.ot` + `.wav`         | 64           | Sidecar + companion WAV                               |
 | OP-XY preset          | `xy`              | `.preset.zip`          | 24           | ZIP with patch.json + per-slice WAVs                  |
-| Bitwig Studio         | `multisample` / `bw` | `.multisample`         | —            | Open ZIP format with multisample.xml + WAVs           |
+| Bitwig Studio         | `multisample` / `bw` | `.multisample`         | 104          | Open ZIP format with multisample.xml + WAVs           |
 | Roland SP-404 MKII    | `sp404` / `sp404mk2` | Directory              | 160 pads     | SD-card ready ROLAND/SP-404MK2/IMPORT layout + 48kHz WAVs |
 | SFZ mapping           | `sfz`             | `.sfz` + `.wav`        | —            | Plain WAV + .sfz sidecar (open standard)              |
 | Decent Sampler        | `ds`      | `.dspreset` + `.wav`   | —            | Plain WAV + .dspreset sidecar (free sampler)          |
 | Akai MPC program      | `xpm`             | `.xpm` + `.wav`        | 128          | Modern XML program (MPC Live/One/X)                   |
 | Akai Legacy MPC       | `pgm`             | `.pgm` + `.wav`        | 64 pads      | Binary program for MPC 1000/500/2500                  |
-| Reason NN-XT          | `sxt` / `nnxt`    | `.sxt` + `.wav`        | 128 notes    | IFF/FORM binary patch for Reason NN-XT                |
+| Reason NN-XT          | `sxt` / `nnxt`    | `.sxt` + `.wav`        | 104 notes    | IFF/FORM binary patch for Reason NN-XT                |
 | Elektron multi-sample | `el`      | `_slices.txt` + `.wav` | 64           | TOML-like config + companion WAV                      |
+| Elektron Tonverk      | `eldrum`  | `.eldrum` + WAVs       | 8 pads       | Drum-set folder: 48kHz/24-bit mono, fixed pitches      |
 | Digitakt II           | `dt2pst`  | `.dt2pst`              | 64           | ZIP with manifest.json + WAV + binary preset          |
 | Yamaha TX16W          | `tx16w`   | `.txw`                 | —            | 12-bit mono (Typhoon OS)                              |
 | Amiga 8SVX            | `8svx`    | `.8svx`                | —            | classic Amiga 8-bit mono                              |
@@ -275,8 +277,8 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Apple Loop CAF        | `caf`     | `.caf`                 | —            | 44100 Hz only; Apple Loop UUID metadata               |
 | Ableton ADV           | `adv`     | `.adv` + `.wav`        | —            | Simpler XML preset + per-slice WAVs                   |
 | Ableton ALS           | `als`     | `.als` + `.wav`        | —            | Live Set XML + per-slice WAVs                         |
-| Ableton ADG           | `adg`     | `.adg` + WAVs          | 128          | Drum Rack XML + per-pad WAVs                          |
-| REX2                  | `rx2`     | `.rx2`                 | —            | Pure Go encoder; bit-perfect bitstream                |
+| Ableton ADG           | `adg`     | `.adg` + WAVs          | 92           | Drum Rack XML + per-pad WAVs; notes 36..127           |
+| REX2                  | `rx2`     | `.rx2`                 | 1024         | Pure Go encoder; bit-perfect bitstream                |
 
 ## Format details
 
@@ -348,8 +350,8 @@ output/
 
 **ADG specifics:**
 
-- Up to 128 pads per file, assigned starting at MIDI note 36 (C2)
-- Inputs with >128 slices auto-split into multiple `.adg` files
+- Up to 92 pads per file, assigned starting at MIDI note 36 (C2) through 127
+- Inputs with >92 slices auto-split into multiple `.adg` files
 - `-l` requests a smaller chunk size (e.g. `-l 64` = 64 pads per file)
 - With `--normalize-splits`, output is balanced across the effective chunk count
 
@@ -358,7 +360,7 @@ output/
 ZIP container with `Instrument.xml` + sample WAV(s). The XML contains `<SliceMarker>` elements for slice positions. Reads multi-sample instruments and exports all slices with their markers. Writes a single ZIP with embedded PCM.
 
 - **Centralized WAV Support**: Supports all WAV subtypes (PCM, Float, Extensible) embedded in the instrument container.
-- **Limits**: 128 max slices per file.
+- **Limits**: 92 max slices per file (aliases mapped from MIDI 36..127).
 
 ### Polyend Tracker (PTI)
 
@@ -423,7 +425,7 @@ chirashi loop.rx2 -f pgm -o mpc1k_kit.pgm
 
 ### Reason NN-XT Patch (SXT)
 
-Binary sampler patch format (`.sxt`) for Reason Studios' **NN-XT Advanced Sampler**. Maps up to 128 slices sequentially across keyboard zones.
+Binary sampler patch format (`.sxt`) for Reason Studios' **NN-XT Advanced Sampler**. Maps up to 104 slices sequentially across keyboard zones (MIDI 24..127).
 
 - **Sequential Zone Mapping**: Maps slices to keyboard zones starting at MIDI Note 24 (C1)
 - **Sidecar Format**: Produces a `.sxt` binary patch file + companion WAV audio samples
@@ -438,8 +440,9 @@ chirashi loop.rx2 -f sxt -o patch.sxt
 The **Bitwig `.multisample`** format is an open specification developed by Bitwig & PreSonus. It is a ZIP container containing `multisample.xml` and uncompressed PCM audio files for streaming sample playback in Bitwig Studio.
 
 - Open specification (`bitwig/multisample`)
-- Maps slices sequentially across key zones starting at C1 (note 24)
+- Maps slices sequentially across key zones starting at C1 (note 24), up to 104 zones (MIDI 24..127)
 - Stores uncompressed WAV audio inside the ZIP archive for instant streaming
+- Inputs with >104 slices auto-split into multiple `.multisample` files
 - Supported flags: `-f multisample` or `-f bw`
 
 ```bash
@@ -503,6 +506,43 @@ strategy = 'Forward'
 
 [[key-zones.velocity-layers.sample-slots]]
 sample = 'slice_01.wav'
+```
+
+### Elektron Tonverk drum set (ELDRUM)
+
+Tonverk drum sets use the `.eldrum` TOML mapping format plus one WAV per
+subtrack. A kit is a directory, not a single file:
+
+```
+KitName/
+├── KitName.eldrum
+├── 01.wav
+├── 02.wav
+└── ...
+```
+
+- **8 pads only** — pitches are fixed to `60, 62, 64, 65, 67, 69, 71, 72`.
+  Inputs with more than 8 slices are auto-split into multiple kit folders.
+  Nothing is truncated.
+- **Device audio spec** — every WAV is forced to **48 kHz, 24-bit, mono**.
+  `--sample-rate`, `--bit-rate`, and `--mono` cannot override these device
+  requirements.
+- **Kit names** — sanitised and truncated to **16 characters**, matching
+  Tonverk Kit Forge. The folder, mapping file, and `name` field all use the
+  same name.
+- **`-o` behaviour** — `-o out/kit.eldrum` creates `out/kit/kit.eldrum` plus
+  the WAVs. With `-e out`, the source name becomes the kit folder name.
+- **SD card layout** — copy the generated kit folder into
+  `User/Drum Sets/` on the Tonverk SD card.
+- **Reading** — a `.eldrum` input loads every referenced WAV relative to the
+  mapping file. `sample` paths are resolved against the kit folder; a
+  basename fallback handles mappings written with absolute or nested paths.
+- **Out of scope** — `.elmulti` multisample mapping is not part of this format yet.
+
+```bash
+chirashi loop.rx2 -f eldrum -e ./drum-sets          # auto-split into 8-pad kits
+chirashi loop.wav -f eldrum -o ./drum-sets/kit.eldrum
+chirashi kit.eldrum -f wav -o kit.wav               # read Tonverk kit back
 ```
 
 ### Elektron Digitakt II (DT2PST)
@@ -625,7 +665,8 @@ chirashi loop.rex -f pti -o rex_kit.pti            # REX → Polyend Tracker
    │  .pti      │                     │   .xy       │
    │  .ot       │                     │   .el       │
    │  .xy       │                     │   .dt2pst   │
-   │  .dt2pst   │                     │   .xrni     │
+   │  .dt2pst   │                     │   .eldrum   │
+   │  .eldrum   │                     │   .xrni     │
    │  .rex*     │                     │   .adv      │
    │  .rx2      │                     │   .als      │
    │  .rcy      │                     │   .adg      │

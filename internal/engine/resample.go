@@ -144,3 +144,23 @@ func Force48kSpec(extraction *SliceExtraction) error {
 	ConvertBitDepth(extraction, 16)
 	return nil
 }
+
+// ForceELDrumSpec applies Tonverk drum-set restrictions: 48 kHz, 24-bit,
+// mono. These are hardware requirements and intentionally override user
+// sample-rate/bit-depth flags.
+func ForceELDrumSpec(extraction *SliceExtraction) error {
+	if extraction.Metadata.Channels > 1 {
+		mono, err := DownmixToMono(extraction.Interleaved, extraction.Metadata.Channels, "sum")
+		if err != nil {
+			return err
+		}
+		extraction.Interleaved = mono
+		extraction.TotalFrames = len(mono)
+		extraction.Metadata.Channels = 1
+	}
+	if err := ForceSampleRate(extraction, eldrumSampleRate); err != nil {
+		return err
+	}
+	ConvertBitDepth(extraction, eldrumBitDepth)
+	return nil
+}

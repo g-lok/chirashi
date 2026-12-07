@@ -9,13 +9,13 @@ import (
 )
 
 type bitwigMultisampleXML struct {
-	XMLName     xml.Name        `xml:"multisample"`
-	Name        string          `xml:"name,attr"`
-	Generator   string          `xml:"generator"`
-	Category    string          `xml:"category,omitempty"`
-	Creator     string          `xml:"creator,omitempty"`
-	Description string          `xml:"description,omitempty"`
-	Samples     []bitwigSample  `xml:"sample"`
+	XMLName     xml.Name       `xml:"multisample"`
+	Name        string         `xml:"name,attr"`
+	Generator   string         `xml:"generator"`
+	Category    string         `xml:"category,omitempty"`
+	Creator     string         `xml:"creator,omitempty"`
+	Description string         `xml:"description,omitempty"`
+	Samples     []bitwigSample `xml:"sample"`
 }
 
 type bitwigSample struct {
@@ -66,6 +66,9 @@ func EncodeMultisample(w io.Writer, extraction *SliceExtraction, name, category 
 	slices := splitExtractionIntoSlices(extraction)
 	if len(slices) == 0 {
 		slices = []SliceExtraction{*extraction}
+	}
+	if len(slices) > 104 {
+		return fmt.Errorf("cannot encode multisample: %d slices exceeds MIDI range limit of 104", len(slices))
 	}
 
 	zw := zip.NewWriter(w)

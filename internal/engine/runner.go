@@ -17,21 +17,61 @@ type deviceSpec struct {
 	maxSlices int
 }
 
+// deviceMaxSlices is the single source of truth for per-output-file slice
+// limits. A zero value means the output format has no hard slice cap.
+//
+// Aliases are listed explicitly as defence in depth, but canonicalFormat is
+// applied before dispatch so aliases never bypass a limit.
 var deviceMaxSlices = map[string]int{
-	"wav":     0, // unlimited
-	"pti":     48,
-	"ot":      64,
-	"aif":     0,
-	"aiff":    0,
-	"aif-op1": 24,
-	"caf":     0,
-	"xy":      24,
-	"el":      64,
-	"dt2pst":  64,
-	"xrni":    128,
-	"adv":     0,
-	"als":     0,
-	"adg":     128,
+	"wav":         0, // unlimited
+	"pti":         48,
+	"ot":          64,
+	"aif":         0,
+	"aiff":        0,
+	"aif-op1":     24,
+	"caf":         0,
+	"xy":          24,
+	"el":          64,
+	"dt2pst":      64,
+	"xrni":        92, // MIDI 36..127
+	"adv":         0,
+	"als":         0,
+	"adg":         92, // MIDI 36..127
+	"eldrum":      eldrumMaxSlots,
+	"sp404":       160,
+	"sp404mk2":    160,
+	"pgm":         64,
+	"sxt":         104, // MIDI 24..127
+	"nnxt":        104,
+	"xpm":         128,
+	"multisample": 104, // MIDI 24..127
+	"bw":          104,
+	"rx2":         1024,
+	"tx16w":       0,
+	"txw":         0,
+	"sfz":         0,
+	"ds":          0,
+	"8svx":        0,
+	"16sv":        0,
+	"simpler":     0,
+}
+
+// canonicalFormat collapses CLI aliases to the encoder's primary format name.
+func canonicalFormat(format string) string {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "sp404mk2":
+		return "sp404"
+	case "nnxt":
+		return "sxt"
+	case "bw":
+		return "multisample"
+	case "simpler":
+		return "adv"
+	case "txw":
+		return "tx16w"
+	default:
+		return strings.ToLower(strings.TrimSpace(format))
+	}
 }
 
 func ExecuteConversionPipeline(cfg PipelineConfig) error {
@@ -102,6 +142,7 @@ func runPipeline(cfg PipelineConfig) error {
 }
 
 func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) error {
+	cfg.Format = canonicalFormat(cfg.Format)
 	ext := strings.ToLower(filepath.Ext(sourcePath))
 
 	var slices []SliceExtraction
@@ -145,7 +186,11 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 		if reader == nil {
 			return fmt.Errorf("unsupported input format: %s", ext)
 		}
-		slices, err = reader.Read(fileData, cfg.SampleRate)
+		if pathReader, ok := reader.(PathReader); ok {
+			slices, err = pathReader.ReadPath(sourcePath, cfg.SampleRate)
+		} else {
+			slices, err = reader.Read(fileData, cfg.SampleRate)
+		}
 		if err != nil {
 			return fmt.Errorf("read %s failed: %w", ext, err)
 		}
@@ -212,6 +257,10 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 			}
 		case "dt2pst":
 			if err := Force48kSpec(&chunks[i]); err != nil {
+				return err
+			}
+		case "eldrum":
+			if err := ForceELDrumSpec(&chunks[i]); err != nil {
 				return err
 			}
 		default:
@@ -740,6 +789,10 @@ func writeOutputFiles(basePath string, extraction *SliceExtraction, cfg Pipeline
 		defer f.Close()
 		return EncodeDrumRackADG(f, slices, samplePaths, baseNote)
 
+	case "eldrum":
+		parentDir := filepath.Dir(basePath)
+		return EncodeELDrum(parentDir, extraction, filepath.Base(basePath))
+
 	default:
 		path := basePath + ".wav"
 		outDir := filepath.Dir(path)
@@ -853,6 +906,8 @@ func fileNameLimit(format string) int {
 		return 8
 	case "pti", "xrni":
 		return 31
+	case "eldrum":
+		return eldrumNameLimit
 	default:
 		return 255
 	}
@@ -922,17 +977,18 @@ func splitSuffix(idx, totalFiles int, format string, _ int) string {
 }
 
 func outputBaseName(sourcePath string, cfg PipelineConfig, suffix, format, bpmPrefix string) string {
-	if cfg.OutputFile != "" && cfg.SliceLimit <= 0 {
+	if cfg.OutputFile != "" && cfg.SliceLimit <= 0 && suffix == "" {
 		// User explicitly specified the output path AND no chunking.
 		// Use it as-is (no sanitization, no suffix, no BPM prefix).
 		// BPM prefix is silently skipped here — warn was already printed.
 		return strings.TrimSuffix(cfg.OutputFile, filepath.Ext(cfg.OutputFile))
 	}
 
-	if cfg.OutputFile != "" && cfg.SliceLimit > 0 {
-		// Chunking requested with -o: treat the path as a base name pattern
-		// and append chunk suffixes (_01, _02, ...). Strip extension so
-		// writeOutputFiles can add format-specific extension.
+	if cfg.OutputFile != "" {
+		// Chunking requested (explicitly with -l, or implicitly because the
+		// device limit split the input): treat the path as a base name
+		// pattern and append chunk suffixes (_01, _02, ...). Strip extension
+		// so writeOutputFiles can add the format-specific extension.
 		baseName := strings.TrimSuffix(cfg.OutputFile, filepath.Ext(cfg.OutputFile))
 		nameLimit := fileNameLimit(format)
 		dir := filepath.Dir(baseName)
@@ -1094,7 +1150,7 @@ func buildSingleOutput(slices []SliceExtraction) []SliceExtraction {
 	}
 }
 
-var inputExtensions = []string{".rex", ".rx2", ".rcy", ".xrni", ".als", ".adv", ".adg", ".wav", ".aif", ".aiff", ".caf", ".pti", ".ot", ".xy", ".dt2pst", ".multisample", ".pgm", ".sxt", ".mod", ".8svx", ".16sv", ".iff", ".txw", ".w01", ".w02", ".w03", ".w04", ".w05", ".w06", ".w07", ".w08", ".w09", ".w10", ".w11", ".w12", ".w13", ".w14", ".w15", ".w16", ".w17", ".w18", ".w19", ".w20", ".w21", ".w22", ".w23", ".w24", ".w25", ".w26", ".w27", ".w28", ".w29", ".w30", ".w31", ".w32"}
+var inputExtensions = []string{".rex", ".rx2", ".rcy", ".xrni", ".als", ".adv", ".adg", ".wav", ".aif", ".aiff", ".caf", ".pti", ".ot", ".xy", ".dt2pst", ".multisample", ".pgm", ".sxt", ".mod", ".8svx", ".16sv", ".iff", ".txw", ".eldrum", ".w01", ".w02", ".w03", ".w04", ".w05", ".w06", ".w07", ".w08", ".w09", ".w10", ".w11", ".w12", ".w13", ".w14", ".w15", ".w16", ".w17", ".w18", ".w19", ".w20", ".w21", ".w22", ".w23", ".w24", ".w25", ".w26", ".w27", ".w28", ".w29", ".w30", ".w31", ".w32"}
 
 func isSupportedInput(ext string) bool {
 	ext = strings.ToLower(ext)

@@ -1,12 +1,24 @@
 package engine
 
-import "github.com/g-lok/chirashi/internal/engine/rex2"
+import (
+	"fmt"
+
+	"github.com/g-lok/chirashi/internal/engine/rex2"
+)
+
+// rex2MaxSlices mirrors rex2.kMaxSlices; the reader refuses to load mappings
+// with more slice records, so the encoder must not create them.
+const rex2MaxSlices = 1024
 
 // EncodeREX2 writes a REX2 file from a SliceExtraction.
 // extraction.Metadata provides file-level info, Interleaved holds PCM,
 // and CuePoints define slice boundaries.
 // tempoOverride is BPM from CLI flag (0 = use metadata tempo).
 func EncodeREX2(extraction *SliceExtraction, tempoOverride int) ([]byte, error) {
+	if len(extraction.CuePoints) > rex2MaxSlices {
+		return nil, fmt.Errorf("cannot encode REX2: %d slices exceeds limit of %d", len(extraction.CuePoints), rex2MaxSlices)
+	}
+
 	bitDepth := extraction.Metadata.BitDepth
 	if bitDepth <= 0 {
 		bitDepth = 16
@@ -82,8 +94,8 @@ func EncodeREX2(extraction *SliceExtraction, tempoOverride int) ([]byte, error) 
 
 	// Resolve tempo: metadata → CLI override → default
 	// REX spec requires 20-450 BPM (stored as BPM*1000 internally)
-	const minTempo = 20000  // 20 BPM
-	const maxTempo = 450000 // 450 BPM
+	const minTempo = 20000      // 20 BPM
+	const maxTempo = 450000     // 450 BPM
 	const defaultTempo = 120000 // 120 BPM
 
 	tempo := int(extraction.Metadata.Tempo * 1000)
@@ -133,5 +145,3 @@ func EncodeREX2(extraction *SliceExtraction, tempoOverride int) ([]byte, error) 
 
 	return rex2.Encode(pcm, info, slices, rex2.CreatorInfo{})
 }
-
-

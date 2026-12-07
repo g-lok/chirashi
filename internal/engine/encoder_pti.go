@@ -18,6 +18,9 @@ func EncodePTI(w io.Writer, extraction *SliceExtraction, name string) error {
 	if numSlices == 0 {
 		numSlices = 1
 	}
+	if numSlices > 48 {
+		return fmt.Errorf("cannot encode PTI: %d slices exceeds Polyend Tracker limit of 48", numSlices)
+	}
 
 	playbackMode := uint8(5)
 	if numSlices <= 1 {

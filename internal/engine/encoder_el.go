@@ -39,7 +39,7 @@ func EncodeEL(w io.Writer, extraction *SliceExtraction, name string) error {
 		numSlices = 1
 	}
 	if numSlices > 64 {
-		numSlices = 64
+		return fmt.Errorf("cannot encode EL: %d slices exceeds Elektron multi-sample limit of 64", numSlices)
 	}
 
 	ew := &errWriter{w: w}

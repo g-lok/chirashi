@@ -18,8 +18,8 @@ func EncodeSXT(w io.Writer, extraction *SliceExtraction, name string) error {
 		slices = []SliceExtraction{*extraction}
 	}
 
-	if len(slices) > 128 {
-		slices = slices[:128] // Max 128 keyboard notes
+	if len(slices) > 104 {
+		return fmt.Errorf("cannot encode SXT: %d slices exceeds NN-XT MIDI range limit of 104", len(slices))
 	}
 
 	if name == "" {
