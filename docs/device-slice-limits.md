@@ -1,6 +1,7 @@
 # Device slice limits — audit and plan
 
-Status: implemented with Tonverk `.eldrum` support (v1.9.0 development).
+Status: release candidate. Tonverk `.eldrum` support is implemented and
+covered by structural tests; real hardware validation is still pending.
 
 ## Why `deviceMaxSlices` is incomplete
 

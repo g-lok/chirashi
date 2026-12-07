@@ -538,6 +538,9 @@ KitName/
   mapping file. `sample` paths are resolved against the kit folder; a
   basename fallback handles mappings written with absolute or nested paths.
 - **Out of scope** — `.elmulti` multisample mapping is not part of this format yet.
+- **Validation** — encoder and reader have structural and round-trip tests.
+  Real Tonverk hardware validation is still pending for this release
+  candidate.
 
 ```bash
 chirashi loop.rx2 -f eldrum -e ./drum-sets          # auto-split into 8-pad kits
