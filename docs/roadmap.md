@@ -1,0 +1,117 @@
+# Roadmap and deferred work
+
+This file records what comes next and how to approach it. Most target
+devices/software are not available locally, so every format starts with
+research, not code. See `docs/validation-status.md` for evidence levels.
+
+## Ranked new formats
+
+Order is by expected value, reference availability, and implementation cost.
+Take one format per branch.
+
+### 1. Ableton Move
+
+- **Why first.** Move is close to Ableton formats chirashi already handles
+  (`.adv`, `.adg`, `.als`), so existing XML/ZIP helpers should be reusable.
+- **Target artifact.** Move drum-rack/preset export. Confirm the exact
+  container and schema from real exported files; the common extension is
+  `.ablpreset`, but do not assume the layout.
+- **Research checklist.**
+  - Export a drum rack from Move and inspect the file container.
+  - Compare with exported `.adg`/`.adv` XML where possible.
+  - Find third-party Move preset tools and open-source parsers.
+  - Identify slice/pad limit, sample rate, bit depth, and path rules.
+- **Implementation.**
+  - `internal/engine/encoder_move.go`, plus a reader if the format is
+    self-contained.
+  - Register output in `runner.go`, add the flag to `cmd/root.go`, and add the
+    limit to `deviceMaxSlices`.
+  - Reuse `canonicalFormat` for any alias.
+- **Done when.** Encode → read round-trip passes, a real Move export parses,
+  and the format has a `docs/validation-status.md` row.
+
+### 2. Akai MPC Sample
+
+- **Status.** Blocked on a real device template or exported project. The
+  project/preset extension needs confirmation from an actual export.
+- **Why second.** Adds a modern standalone sampler distinct from the existing
+  MPC `.xpm`/`.pgm` outputs.
+- **Research checklist.**
+  - Obtain one exported project with at least two samples.
+  - Identify container (ZIP/XML/binary) and sample path rules.
+  - Confirm pad count, sample rate, bit depth, and mono/stereo constraints.
+  - Find public templates or third-party tools.
+- **Done when.** A template-driven encoder produces a file that opens on the
+  device, not just a structurally plausible file.
+
+### 3. Synthstrom Deluge
+
+- **Why third.** Deluge firmware is open source, so the format can be derived
+  from code rather than guessed.
+- **Reference.** `SynthstromAudible/DelugeFirmware` on GitHub (kit/song XML
+  loaders). Also collect a real kit and song export.
+- **Research checklist.**
+  - Read the firmware kit and drum loading code.
+  - Confirm XML element order, folder layout, sample path rules, and limits.
+  - Identify which file should be generated for a sliced drum kit.
+- **Implementation.**
+  - Prefer a kit XML writer plus per-slice WAVs if that is what the firmware
+    expects.
+  - Add a reader only if round-trip support is useful.
+- **Done when.** A generated kit opens on firmware and all pads map to the
+  intended slices.
+
+### 4. 1010music Bento
+
+- **Status.** Research required. No confirmed format reference yet.
+- **Research checklist.**
+  - Find a real preset/kit export from Bento.
+  - Check 1010music documentation and community tools for the file schema.
+  - Identify whether presets reference WAVs or embed audio.
+  - Confirm pad/slice limits and audio spec.
+- **Done when.** Reference file and output both parse, and at least one user
+  confirms import.
+
+## Definition of done for a new format
+
+1. Public reference found (spec, source code, or real file).
+2. Reader and writer implemented, or a documented reason for one direction.
+3. Encode → decode round-trip test.
+4. Real fixture added where licensing allows, with source and checksum noted.
+5. Device limit recorded in `deviceMaxSlices` and
+   `docs/device-slice-limits.md`.
+6. `--format` help, README matrix, and per-format section updated.
+7. `docs/validation-status.md` row with honest evidence level.
+8. Oversized input splits or fails, never silently truncates.
+
+## Deferred fixes and known gaps
+
+Priority is roughly top to bottom.
+
+<!-- markdownlint-disable MD013 -->
+
+| Item | Why it matters | Notes |
+| --- | --- | --- |
+| `.el` writer companion WAV | Writer references `slice_01.wav`, runner writes one WAV | Mapping points at missing files; fix output layout or use one WAV per slice |
+| `.xpm` reader | Report claims read support; no reader is registered | Either add a reader or mark output-only in docs |
+| Release workflow prerelease | `-rc` tags publish as normal releases | Add `prerelease: ${{ contains(github.ref_name, '-') }}` |
+| `testdata/` fixtures | Real-file tests skip in a clean checkout | Add small MOD/8SVX/TX16W/PTI/XY fixtures with licences |
+| REX1 write | Legacy `.rex` is read-only | Needs DWOP-era encoder work |
+| D2PST `manifest.xml` lookup | Companion WAV must match filename today | Read manifest to resolve non-matching names |
+| AIFF 80-bit write | Non-44.1 kHz AIFF output is approximate | Implement extended-float encoding |
+| OT companion WAV read | Reader needs a WAV beside the `.ot` | Extract embedded audio or document extraction |
+| CAF ALAC | Only PCM is written | Requires an external encoder |
+| EXS24 output | Requested feature | New format, no reference yet |
+| Multi-channel output | Only mono/stereo handled | Larger engine change; defer |
+| Hardware validation | Tonverk, MPC, OP-1, OP-XY, Deluge, Bento | Record device + firmware in validation status |
+
+<!-- markdownlint-enable MD013 -->
+
+## Suggested next step
+
+If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output,
+then promote it to `v1.9.0`.
+
+If hardware is not available: gather real fixtures for formats that already
+have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`). This raises confidence
+without writing new format code, and makes the next release more trustworthy.

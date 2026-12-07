@@ -49,6 +49,9 @@ CLI tool for converting between sliced instrument formats used in hardware sampl
 - [Architecture](#architecture)
 - [Building from source](#building-from-source)
 - [Development](#development)
+  - [Validation status](#validation-status)
+  - [Release process](#release-process)
+  - [Roadmap](#roadmap)
 - [License](#license)
 
 ## Installation
@@ -226,7 +229,6 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Format            | Extensions               | Platform | Notes                                                                                      |
 | ----------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------ |
 | REX2              | `.rx2`                   | All      | Pure Go parser and encoder (bit-perfect)                                                   |
-| Akai MPC          | `.xpm`                   | All      | Reads Akai MPC drum programs                                                               |
 | REX               | `.rex`                   | All      | Pure Go parser (legacy)                                                                    |
 | RCY               | `.rcy`                   | All      | Pure Go parser (ReCycle document)                                                          |
 | Renoise XRNI      | `.xrni`                  | All      | ZIP container, pure Go parser                                                              |
@@ -239,7 +241,6 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Elektron Tonverk  | `.eldrum`                | All      | reads drum-set TOML + companion WAVs from same folder                                     |
 | OP-XY             | `.xy`                    | All      | ZIP container (patch.json + per-slice WAVs)                                                |
 | Bitwig Studio     | `.multisample`          | All      | ZIP container (multisample.xml + WAVs)                                                     |
-| Akai MPC          | `.xpm`                   | All      | reads Akai MPC drum programs (XPM)                         |
 | Akai Legacy MPC   | `.pgm`                   | All      | reads MPC 1000/500/2500 drum programs (PGM)                |
 | Reason NN-XT      | `.sxt`                   | All      | reads Reason NN-XT sampler patches (SXT)                   |
 | WAV               | `.wav`                   | All      | reads cue markers for slices; supports `WAVE_FORMAT_EXTENSIBLE` (65534) and IEEE Float (3) |
@@ -248,6 +249,10 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Yamaha TX16W      | `.w01`..`.w32`, `.txw`   | All      | 12-bit packed mono PCM (Typhoon OS)                                                        |
 | Amiga IFF         | `.8svx`, `.16sv`, `.iff` | All      | classic Amiga 8-bit/16-bit mono                                                            |
 | ProTracker MOD    | `.mod`                   | All      | extracts all embedded 8-bit samples                                                        |
+
+`.xpm` is output-only; no reader is registered. See
+[docs/validation-status.md](docs/validation-status.md) for which formats have
+real-file or hardware verification.
 
 ### Output formats
 
@@ -717,6 +722,22 @@ go test ./...            # run test suite
 ### Test data
 
 Test fixtures live in `tests/testdata/` (optional). When absent, helpers fall back to the real-world files in `samples/` (XRNI, RX2, OT, DT2PST, Ableton kit). Reference PCM data from the original REX SDK lives in `tests/testdata/Slice_*.txt` when available.
+
+### Validation status
+
+Most formats target hardware or software that is not available in this
+repository. See [docs/validation-status.md](docs/validation-status.md) for the
+evidence level of every format and how to validate without hardware.
+
+### Release process
+
+See [docs/release-process.md](docs/release-process.md) for the jj-based release
+candidate and final release workflow.
+
+### Roadmap
+
+See [docs/roadmap.md](docs/roadmap.md) for the ranked next formats (Ableton
+Move, Akai MPC Sample, Synthstrom Deluge, 1010music Bento) and deferred fixes.
 
 ### Adding a new output format
 

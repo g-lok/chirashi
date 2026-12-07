@@ -1,5 +1,13 @@
 # TODO
 
+Planning docs:
+
+- [docs/validation-status.md](docs/validation-status.md) — evidence level per
+  format and how to validate without hardware
+- [docs/release-process.md](docs/release-process.md) — RC and final release
+  workflow with jj
+- [docs/roadmap.md](docs/roadmap.md) — ranked next formats and deferred work
+
 ## Build / CI
 
 - [x] Add Linux REX support via pure Go implementation (v0.5.0)
@@ -13,6 +21,13 @@
 - [x] Add Decent Sampler output format (v1.1.0)
 - [x] Add Akai MPC XPM output format (v1.1.0)
 - [x] Sample rate auto-detection from input file (v1.1.0)
+- [x] Tonverk `.eldrum` output and reader (v1.9.0-rc1)
+- [ ] Ableton Move drum-rack output (see `docs/roadmap.md`)
+- [ ] Akai MPC Sample project output (blocked on real template)
+- [ ] Synthstrom Deluge kit output (firmware is open source)
+- [ ] 1010music Bento output (research required)
+- [ ] Fix `.el` writer companion WAV layout
+- [ ] Add read support for `.xpm`, or mark it output-only in docs
 - [ ] Add EXS24 output format
 - [ ] Multi-channel output (>2 channels)
 - [ ] D2PST companion WAV lookup via manifest.xml (currently requires matching
@@ -38,7 +53,8 @@
 
 ## Testing
 
-- [x] samples/ directory with real-world test files (XRNI, D2PST, ADV, ADG, OT, REX2)
+- [x] samples/ directory with real-world test files
+      (XRNI, D2PST, ADV, ADG, OT, REX2)
 - [x] Test helpers fallback to samples/ when testdata/ missing
 - [ ] CI cache strategy for test data files
 - [ ] Add fuzz tests for format parsers

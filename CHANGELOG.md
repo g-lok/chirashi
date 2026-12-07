@@ -5,6 +5,19 @@ All notable changes to chirashi will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Release workflow now marks tags containing `-` as GitHub prereleases, so
+  `vX.Y.Z-rcN` no longer publishes as a normal release.
+
+### Documentation
+
+- Added `docs/validation-status.md`, `docs/release-process.md`, and
+  `docs/roadmap.md`.
+- Corrected the input format matrix: `.xpm` is output-only; no reader exists.
+
 ## [1.9.0-rc1] - 2026-12-06
 
 Release candidate. Tonverk `.eldrum` output is covered by structural and

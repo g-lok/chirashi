@@ -160,6 +160,22 @@ Release pipeline (.github/workflows/release.yml) triggered by `v*` tag. Pure Go 
 
 Run with `go test ./...` — no CGo, no zig, no special flags.
 
+### Validation policy
+
+Most target devices/software are not available locally. A passing round-trip
+test only proves chirashi agrees with itself, not that the device accepts the
+file.
+
+- Consult public specs, open-source firmware, third-party tools, and real
+  exported files before implementing a format.
+- Record the strongest evidence level in `docs/validation-status.md`.
+- A release candidate may ship a new format at evidence level E1 (structural
+  tests). A final release should reach E2 (real fixture). Only claim
+  "hardware verified" at E3, with device and firmware noted.
+- Never drop a hardware-validation caveat because tests pass.
+- New-format roadmap and deferred fixes live in `docs/roadmap.md`.
+- Release workflow lives in `docs/release-process.md`.
+
 ### REX2 test coverage
 - `internal/engine/rex2/rex2_test.go` — encode→decode roundtrips (mono/stereo/24-bit/zero samples/multi-slice), real-file decodes (120Stereo, 120Mono, 120Gated, 240FiveHundredSlices, etc.), legacy RCY/REX, corrupt/too-new input errors, creator info.
 - `internal/engine/rex2/types_test.go` — exhaustive PCM↔float exact roundtrip (8/16-bit), strided 24-bit sweep, clamping, NaN handling.
