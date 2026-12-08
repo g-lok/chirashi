@@ -17,7 +17,7 @@ func TestDetectReader_ByExtension(t *testing.T) {
 		ext  string
 		want bool
 	}{
-		{".rex", false},  // REX SDK handled via switch in runner.go, not registry
+		{".rex", false}, // REX SDK handled via switch in runner.go, not registry
 		{".rx2", false},
 		{".rcy", false},
 		{".xrni", true},
@@ -31,6 +31,7 @@ func TestDetectReader_ByExtension(t *testing.T) {
 		{".pti", true},
 		{".ot", true},
 		{".xy", true},
+		{".ablpresetbundle", true},
 		{".dt2pst", true},
 		{".eldrum", true},
 		{".mp3", false},
@@ -72,7 +73,7 @@ func TestWAVReader_CueMarkers(t *testing.T) {
 		binary.Write(buf, binary.LittleEndian, uint16(1))
 		binary.Write(buf, binary.LittleEndian, uint16(channels))
 		binary.Write(buf, binary.LittleEndian, uint32(sampleRate))
-			binary.Write(buf, binary.LittleEndian, uint32(sampleRate*bytesPerFrame))
+		binary.Write(buf, binary.LittleEndian, uint32(sampleRate*bytesPerFrame))
 		binary.Write(buf, binary.LittleEndian, uint16(bytesPerFrame))
 		binary.Write(buf, binary.LittleEndian, uint16(bitDepth))
 
@@ -236,17 +237,17 @@ func TestDrumRackReader_Basic(t *testing.T) {
 func TestAIFFReader_Minimal(t *testing.T) {
 	buf := &bytes.Buffer{}
 	commData := []byte{
-		0, 1,       // channels = 1
+		0, 1, // channels = 1
 		0, 0, 0, 2, // frameCount = 2
-		0, 16,      // bitDepth = 16
-		0, 0,       // sampleRate high
+		0, 16, // bitDepth = 16
+		0, 0, // sampleRate high
 		0, 0, 0, 0, 0, 0, 0, 0, // sampleRate low = 0 → fallback to 44100
 	}
-	ssndAudio := []byte{0, 100, 0, 200} // 2 × int16 samples
-	ssndChunkDataSize := uint32(8 + len(ssndAudio)) // offset(4) + blockSize(4) + audio
+	ssndAudio := []byte{0, 100, 0, 200}                     // 2 × int16 samples
+	ssndChunkDataSize := uint32(8 + len(ssndAudio))         // offset(4) + blockSize(4) + audio
 	totalSize := uint32(4 + 8 + 18 + 8 + ssndChunkDataSize) // FORM data minus "FORM"+size(8)
-	totalSize += 4 + 8 // COMM header
-	totalSize += 8     // SSND header
+	totalSize += 4 + 8                                      // COMM header
+	totalSize += 8                                          // SSND header
 
 	buf.WriteString("FORM")
 	binary.Write(buf, binary.BigEndian, totalSize)
@@ -362,8 +363,8 @@ func TestOTReader_Minimal(t *testing.T) {
 	// buildMinimalWAV: 1ch 16-bit = 2 bytes/frame, 2 frames = 4 bytes
 	binary.BigEndian.PutUint32(otData[8:12], 0)    // slice 0 start byte
 	binary.BigEndian.PutUint32(otData[12:16], 2)   // slice 1 start byte
-	binary.BigEndian.PutUint32(otData[264:268], 2)  // slice 0 end byte
-	binary.BigEndian.PutUint32(otData[268:272], 4)  // slice 1 end byte
+	binary.BigEndian.PutUint32(otData[264:268], 2) // slice 0 end byte
+	binary.BigEndian.PutUint32(otData[268:272], 4) // slice 1 end byte
 
 	slices, err := engine.ReadOTWithWAV(otData, wavData, 44100)
 	if err != nil {
@@ -547,8 +548,8 @@ func TestOTReader_DPS1Format(t *testing.T) {
 	binary.BigEndian.PutUint32(otData[47:51], 2) // total sample frames
 
 	// Slice 0: frames 0-2
-	binary.BigEndian.PutUint32(otData[58:62], 0)   // start frame = 0
-	binary.BigEndian.PutUint32(otData[62:66], 2)   // end frame = 2
+	binary.BigEndian.PutUint32(otData[58:62], 0) // start frame = 0
+	binary.BigEndian.PutUint32(otData[62:66], 2) // end frame = 2
 	binary.BigEndian.PutUint32(otData[66:70], 0xFFFFFFFF)
 
 	binary.BigEndian.PutUint32(otData[0x33A:0x33E], 1) // num slices
@@ -680,7 +681,7 @@ func TestWAVReader_ExtensiblePCM(t *testing.T) {
 		binary.Write(buf, binary.LittleEndian, uint16(bitDepth))
 		binary.Write(buf, binary.LittleEndian, cbSize)
 		binary.Write(buf, binary.LittleEndian, uint16(bitDepth)) // wValidBitsPerSample
-		binary.Write(buf, binary.LittleEndian, uint32(0))      // dwChannelMask
+		binary.Write(buf, binary.LittleEndian, uint32(0))        // dwChannelMask
 		// SubFormat GUID: Data1 (4B), Data2 (2B), Data3 (2B), Data4 (8B)
 		binary.Write(buf, binary.LittleEndian, subFormat)
 		buf.Write([]byte{0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71})
@@ -792,12 +793,12 @@ func buildSyntheticTX16W(sampleRateCode byte, samples []int16) []byte {
 	copy(header[:6], "LM8953")
 	header[22] = 0xC9
 	header[23] = sampleRateCode
-	
+
 	attackLen := len(samples)
 	header[24] = byte(attackLen & 0xFF)
 	header[25] = byte((attackLen >> 8) & 0xFF)
 	header[26] = byte((attackLen >> 16) & 0x01)
-	
+
 	buf.Write(header)
 
 	for i := 0; i < len(samples)-1; i += 2 {
@@ -937,7 +938,6 @@ func buildMinimalWAV() []byte {
 	return buf.Bytes()
 }
 
-
 func findTestXRNI() string {
 	candidates := []string{
 		"testdata/SM101_brk_animal break_140bpm.xrni",
@@ -1002,5 +1002,3 @@ func findTestOT() string {
 	}
 	return ""
 }
-
-

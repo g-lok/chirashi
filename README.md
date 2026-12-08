@@ -28,6 +28,7 @@ CLI tool for converting between sliced instrument formats used in hardware sampl
   - [AIFF / AIFF-C](#aiff--aiff-c)
   - [CAF — Apple Loops](#caf--apple-loops)
   - [Ableton Live presets](#ableton-live-presets)
+  - [Ableton Move kits](#ableton-move-kits)
   - [Renoise XRNI](#renoise-xrni)
   - [Polyend Tracker (PTI)](#polyend-tracker-pti)
   - [Elektron Octatrack (OT)](#elektron-octatrack-ot)
@@ -157,6 +158,12 @@ Convert a REX2 to OP-XY preset (up to 24 slices):
 chirashi loop.rx2 -l 24 -f xy -o xy_loop.preset.zip
 ```
 
+Convert a REX2 to an Ableton Move drum kit (up to 16 pads):
+
+```bash
+chirashi loop.rx2 -f move -o move_kit.ablpresetbundle
+```
+
 Convert an Ableton Simpler preset to AIFF with slice markers:
 
 ```bash
@@ -235,6 +242,7 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Ableton Simpler   | `.adv`                   | All      | needs `--library-path` for sample resolution                                               |
 | Ableton Drum Rack | `.adg`                   | All      | needs `--library-path`; 92 pads max, auto-splits                                           |
 | Ableton Live Set  | `.als`                   | All      | needs `--library-path`                                                                     |
+| Ableton Move      | `.ablpresetbundle`       | All      | ZIP drum kit (`Preset.ablpreset` + `BundleInfo.json` + `Samples/`)                        |
 | Simpler (legacy)  | `.simpler`               | All      | alias for `.adv`                                                                           |
 | Polyend Tracker   | `.pti`                   | All      | pure Go parser                                                                             |
 | Octatrack         | `.ot`                    | All      | reads `.ot` sidecar + companion `.wav`                                                     |
@@ -283,6 +291,7 @@ real-file or hardware verification.
 | Ableton ADV           | `adv`     | `.adv` + `.wav`        | —            | Simpler XML preset + per-slice WAVs                   |
 | Ableton ALS           | `als`     | `.als` + `.wav`        | —            | Live Set XML + per-slice WAVs                         |
 | Ableton ADG           | `adg`     | `.adg` + WAVs          | 92           | Drum Rack XML + per-pad WAVs; notes 36..127           |
+| Ableton Move          | `move`    | `.ablpresetbundle`     | 16 pads      | ZIP drum kit: 44.1kHz/16-bit, notes 36..51            |
 | REX2                  | `rx2`     | `.rx2`                 | 1024         | Pure Go encoder; bit-perfect bitstream                |
 
 ## Format details
@@ -359,6 +368,44 @@ output/
 - Inputs with >92 slices auto-split into multiple `.adg` files
 - `-l` requests a smaller chunk size (e.g. `-l 64` = 64 pads per file)
 - With `--normalize-splits`, output is balanced across the effective chunk count
+
+### Ableton Move kits
+
+Move drum kits are ZIP archives (`.ablpresetbundle`) containing a preset JSON
+document, a provenance manifest, and one WAV per pad:
+
+```
+KitName.ablpresetbundle
+├── Preset.ablpreset      # instrumentRack -> drumRack -> drumCell pads
+├── BundleInfo.json       # originalSampleUris manifest
+└── Samples/
+    ├── slice01.wav
+    └── ...
+```
+
+- **16 pads only** — pads map to MIDI notes `36..51` in order. Inputs with
+  more than 16 slices auto-split into multiple bundles. Nothing is truncated.
+- **Device audio spec** — WAVs are forced to **44.1 kHz, 16-bit PCM**. Mono
+  and stereo are preserved. `--sample-rate` and `--bit-rate` cannot override
+  these requirements.
+- **Pad envelope** — each `drumCell` uses the 43-parameter default block from
+  Move schema 1.8.3. `Voice_Envelope_Hold` is set per pad to the slice
+  duration plus 0.1 s so the tail is not cut short.
+- **`-o` behaviour** — `-o out/kit.ablpresetbundle` writes exactly that file
+  when no split is needed. When the 16-pad limit forces a split, the path is
+  treated as a base name (`kit_01.ablpresetbundle`, `kit_02...`).
+- **Reading** — a `.ablpresetbundle` input opens the ZIP, parses pad
+  `sampleUri` references, and loads each WAV. Pads are sorted by
+  `receivingNote` so round-trips keep grid order.
+- **Validation** — encoder and reader have structural and round-trip tests.
+  The format was reverse-engineered from working bundles and third-party
+  tools. Real Ableton Move import is still pending (evidence level E1).
+
+```bash
+chirashi break.rx2 -f move -e ./move-kits              # auto-split every 16 slices
+chirashi break.wav -f move -o ./move-kits/break.ablpresetbundle
+chirashi break.ablpresetbundle -f wav -o break.wav     # read a Move kit back
+```
 
 ### Renoise XRNI
 
@@ -721,7 +768,7 @@ go test ./...            # run test suite
 
 ### Test data
 
-Test fixtures live in `tests/testdata/` (optional). When absent, helpers fall back to the real-world files in `samples/` (XRNI, RX2, OT, DT2PST, Ableton kit). Reference PCM data from the original REX SDK lives in `tests/testdata/Slice_*.txt` when available.
+Test fixtures live in `tests/testdata/` (optional). When absent, helpers fall back to the real-world files in `samples/` (XRNI, RX2, OT, DT2PST, Ableton kit). Checksums and a provenance/licensing warning are in `samples/README.md`. Reference PCM data from the original REX SDK lives in `tests/testdata/Slice_*.txt` when available.
 
 ### Validation status
 

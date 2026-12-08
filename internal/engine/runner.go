@@ -23,37 +23,40 @@ type deviceSpec struct {
 // Aliases are listed explicitly as defence in depth, but canonicalFormat is
 // applied before dispatch so aliases never bypass a limit.
 var deviceMaxSlices = map[string]int{
-	"wav":         0, // unlimited
-	"pti":         48,
-	"ot":          64,
-	"aif":         0,
-	"aiff":        0,
-	"aif-op1":     24,
-	"caf":         0,
-	"xy":          24,
-	"el":          64,
-	"dt2pst":      64,
-	"xrni":        92, // MIDI 36..127
-	"adv":         0,
-	"als":         0,
-	"adg":         92, // MIDI 36..127
-	"eldrum":      eldrumMaxSlots,
-	"sp404":       160,
-	"sp404mk2":    160,
-	"pgm":         64,
-	"sxt":         104, // MIDI 24..127
-	"nnxt":        104,
-	"xpm":         128,
-	"multisample": 104, // MIDI 24..127
-	"bw":          104,
-	"rx2":         1024,
-	"tx16w":       0,
-	"txw":         0,
-	"sfz":         0,
-	"ds":          0,
-	"8svx":        0,
-	"16sv":        0,
-	"simpler":     0,
+	"wav":             0, // unlimited
+	"pti":             48,
+	"ot":              64,
+	"aif":             0,
+	"aiff":            0,
+	"aif-op1":         24,
+	"caf":             0,
+	"xy":              24,
+	"move":            16,
+	"ablpreset":       16,
+	"ablpresetbundle": 16,
+	"el":              64,
+	"dt2pst":          64,
+	"xrni":            92, // MIDI 36..127
+	"adv":             0,
+	"als":             0,
+	"adg":             92, // MIDI 36..127
+	"eldrum":          eldrumMaxSlots,
+	"sp404":           160,
+	"sp404mk2":        160,
+	"pgm":             64,
+	"sxt":             104, // MIDI 24..127
+	"nnxt":            104,
+	"xpm":             128,
+	"multisample":     104, // MIDI 24..127
+	"bw":              104,
+	"rx2":             1024,
+	"tx16w":           0,
+	"txw":             0,
+	"sfz":             0,
+	"ds":              0,
+	"8svx":            0,
+	"16sv":            0,
+	"simpler":         0,
 }
 
 // canonicalFormat collapses CLI aliases to the encoder's primary format name.
@@ -69,6 +72,8 @@ func canonicalFormat(format string) string {
 		return "adv"
 	case "txw":
 		return "tx16w"
+	case "ablpreset", "ablpresetbundle":
+		return "move"
 	default:
 		return strings.ToLower(strings.TrimSpace(format))
 	}
@@ -261,6 +266,10 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 			}
 		case "eldrum":
 			if err := ForceELDrumSpec(&chunks[i]); err != nil {
+				return err
+			}
+		case "move":
+			if err := ForceMoveSpec(&chunks[i]); err != nil {
 				return err
 			}
 		default:
@@ -517,6 +526,20 @@ func writeOutputFiles(basePath string, extraction *SliceExtraction, cfg Pipeline
 		}
 		defer f.Close()
 		return EncodeXYPreset(f, extraction)
+
+	case "move":
+		path := basePath + ".ablpresetbundle"
+		outDir := filepath.Dir(path)
+		if outDir != "." && outDir != "" {
+			_ = os.MkdirAll(outDir, 0o755)
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		name := filepath.Base(basePath)
+		return EncodeMoveBundle(f, extraction, name)
 
 	case "multisample", "bw":
 		path := basePath + ".multisample"

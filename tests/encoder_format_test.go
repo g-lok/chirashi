@@ -273,6 +273,70 @@ func TestFormat_FLAG_XY(t *testing.T) {
 	}
 }
 
+func TestFormat_FLAG_MOVE(t *testing.T) {
+	if !hasBinary() {
+		t.Skip("binary not found")
+	}
+	rexFile := findTestREX()
+	if rexFile == "" {
+		t.Skip("no test REX file found")
+	}
+
+	dir := t.TempDir()
+	output, err := runChirashi(t,
+		"--format", "move",
+		"--output-dir", dir,
+		rexFile,
+	)
+	if err != nil {
+		t.Fatalf("convert failed: %v\n%s", err, output)
+	}
+
+	bundles := 0
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".ablpresetbundle") {
+			continue
+		}
+		bundles++
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			t.Fatalf("bad bundle ZIP: %v", err)
+		}
+		hasPreset := false
+		hasInfo := false
+		hasWAV := false
+		for _, f := range zr.File {
+			switch {
+			case f.Name == "Preset.ablpreset":
+				hasPreset = true
+			case f.Name == "BundleInfo.json":
+				hasInfo = true
+			case strings.HasPrefix(f.Name, "Samples/") && strings.HasSuffix(f.Name, ".wav"):
+				hasWAV = true
+			}
+		}
+		if !hasPreset || !hasInfo || !hasWAV {
+			t.Fatalf("%s missing preset/info/sample entries", e.Name())
+		}
+		slices, err := (&engine.MoveReader{}).Read(data, 0)
+		if err != nil {
+			t.Fatalf("read bundle %s: %v", e.Name(), err)
+		}
+		if len(slices) == 0 || len(slices) > 16 {
+			t.Fatalf("%s has %d slices, want 1..16", e.Name(), len(slices))
+		}
+	}
+	if bundles == 0 {
+		t.Fatal("no .ablpresetbundle output file found")
+	}
+}
+
 func TestFormat_FLAG_EL(t *testing.T) {
 	if !hasBinary() {
 		t.Skip("binary not found")

@@ -85,7 +85,7 @@ it. `E1`/`E2` are the strongest evidence currently available.
 | ProTracker MOD | `mod` | yes | no | E1 | Medium | Real-file test gated on missing fixture |
 | EXS24 | — | — | — | E0 | None | Not implemented (TODO) |
 | Akai MPC Sample project | `.xpj` | — | — | E0 | None | Blocked: needs a real device template |
-| Ableton Move | — | — | — | E0 | None | Roadmap item 1 |
+| Ableton Move | `move`, `ablpreset` | yes | yes | E1 | Low–medium | ZIP drum kit (`Preset.ablpreset`, `BundleInfo.json`, WAVs); reverse-engineered schema 1.8.3; needs a real Move import |
 | Synthstrom Deluge | — | — | — | E0 | None | Roadmap item 3 |
 | 1010music Bento | — | — | — | E0 | None | Roadmap item 4 |
 
@@ -98,6 +98,11 @@ Real files committed under `samples/`:
 - `SOLE DISPLAY.dt2pst` — Digitakt II.
 - `sample.ot` — Octatrack sidecar.
 - `ableton_kit/*.adv`, `*.adg` — Ableton Simpler and Drum Rack.
+
+Checksums live in `samples/README.md`. Provenance and licensing for these
+files are **not fully verified**: they were collected from third-party
+open-source test suites and public web sources. Do not assume they are cleared
+for redistribution, and record source/license before adding new fixtures.
 
 There is no committed `testdata/` tree. Tests that expect
 `testdata/paketti/test.mod`, `voice.8svx`, or `test.w01` skip when those files

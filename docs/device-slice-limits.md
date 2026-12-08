@@ -1,7 +1,8 @@
 # Device slice limits — audit and plan
 
-Status: release candidate. Tonverk `.eldrum` support is implemented and
-covered by structural tests; real hardware validation is still pending.
+Status: release candidate. Tonverk `.eldrum` and Ableton Move
+`.ablpresetbundle` support are implemented and covered by structural tests;
+real hardware/software import validation is still pending.
 
 ## Why `deviceMaxSlices` is incomplete
 
@@ -33,6 +34,7 @@ format aliases bypass the table entirely.
 | CAF | `caf` | 0 | Marker chunks, no hard cap |
 | OP-1 AIFF | `aif-op1` | 24 | OP-1 drum kit |
 | OP-XY | `xy` | 24 | OP-XY drum kit |
+| Ableton Move | `move` | 16 | 16 pads (MIDI 36..51) |
 | PTI | `pti` | 48 | 48 slice slots |
 | Octatrack | `ot` | 64 | 64 slice slots |
 | Elektron multi-sample | `el` | 64 | Existing mapping limit |
@@ -52,9 +54,13 @@ format aliases bypass the table entirely.
 | TX16W | `tx16w`, `txw` | 0 | Single-sample format; no slice map |
 | Amiga 8SVX/16SV | `8svx`, `16sv` | 0 | Single-sample formats; no slice map |
 
+Move also accepts the `ablpreset` and `ablpresetbundle` aliases; both
+canonicalise to `move` before the limit lookup.
+
 ## Work items
 
 - [x] Add `eldrum` reader/encoder.
+- [x] Add Ableton Move `.ablpresetbundle` reader/encoder (16-pad limit).
 - [x] Add complete limit table and canonical alias resolver.
 - [x] Remove silent truncation from PGM, SP-404, SXT, XRNI, XY, XPM.
 - [x] Add multisample 104-slice guard.

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Ableton Move drum kits (`.ablpresetbundle`)**: new encoder writes a ZIP
+  with `Preset.ablpreset` (instrumentRack → drumRack → drumCell pads),
+  `BundleInfo.json`, and one 44.1 kHz/16-bit WAV per pad. Pads map to MIDI
+  notes 36..51, capped at 16 slices with no-loss splitting. The preset uses
+  the schema 1.8.3 drumCell parameter block and sets per-pad
+  `Voice_Envelope_Hold` from the slice duration.
+- **`.ablpresetbundle` reader**: parses pad `sampleUri` references, loads the
+  bundled WAVs, and sorts pads by `receivingNote`.
+- **Sample provenance note**: `samples/README.md` records SHA-256 checksums
+  and warns that fixture provenance/licensing is not fully verified.
+
 ### Fixed
 
 - Release workflow now marks tags containing `-` as GitHub prereleases, so

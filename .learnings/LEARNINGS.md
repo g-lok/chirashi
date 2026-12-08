@@ -385,3 +385,37 @@ that chunk count and total slice count are preserved.
 - Related Files: internal/engine/runner.go, tests/eldrum_test.go
 - Tags: output-path, splitting, device-limits, data-loss
 - Promoted: docs/device-slice-limits.md, AGENTS.md
+
+---
+
+## [LRN-20261207-MOVE] insight
+
+**Logged**: 2026-12-07T00:00:00Z
+**Priority**: medium
+**Status**: promoted
+**Area**: backend
+
+### Summary
+Ableton Move kits are ZIP bundles, not a bare `.ablpreset` file
+
+### Details
+A `.ablpresetbundle` is a ZIP containing `Preset.ablpreset`,
+`BundleInfo.json`, and `Samples/*.wav`. The preset nests
+instrumentRack -> drumRack -> drumCell. Pads use `receivingNote` 36..51 (16
+pads); `deviceData.sampleUri` is a relative in-bundle path. Audio is 44.1 kHz,
+16-bit PCM; mono and stereo are both accepted. The drumCell block has 43
+parameters and `Voice_Envelope_Hold` should be the slice length plus a short
+tail (0.1 s). Top-level `lockId`/`lockSeal` appear on working presets.
+
+Reader ordering must use `receivingNote`, not ZIP order, or round-trips scramble
+the pad grid.
+
+### Suggested Action
+When adding Move tests, assert pad notes, hold values, sampleUri paths, and
+audio format. Real Move import is still needed before claiming E2/E3.
+
+### Metadata
+- Source: research
+- Related Files: internal/engine/encoder_move.go, internal/engine/reader_move.go
+- Tags: ableton-move, ablpresetbundle, zip, drum-rack
+- Promoted: AGENTS.md, docs/validation-status.md

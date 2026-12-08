@@ -22,7 +22,7 @@ Planning docs:
 - [x] Add Akai MPC XPM output format (v1.1.0)
 - [x] Sample rate auto-detection from input file (v1.1.0)
 - [x] Tonverk `.eldrum` output and reader (v1.9.0-rc1)
-- [ ] Ableton Move drum-rack output (see `docs/roadmap.md`)
+- [x] Ableton Move drum-kit output and reader (`.ablpresetbundle`, E1)
 - [ ] Akai MPC Sample project output (blocked on real template)
 - [ ] Synthstrom Deluge kit output (firmware is open source)
 - [ ] 1010music Bento output (research required)

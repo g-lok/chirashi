@@ -9,13 +9,20 @@ research, not code. See `docs/validation-status.md` for evidence levels.
 Order is by expected value, reference availability, and implementation cost.
 Take one format per branch.
 
-### 1. Ableton Move
+### 1. Ableton Move — implemented (E1)
 
+- **Status.** `.ablpresetbundle` encoder and reader implemented. The container
+  is a ZIP with `Preset.ablpreset`, `BundleInfo.json`, and `Samples/*.wav`.
+  Pads use MIDI notes 36..51 (16 pads). Audio is 44.1 kHz/16-bit PCM.
+  Validated structurally and by round-trip tests; real Move import is still
+  pending.
+- **Remaining.** Import a generated bundle on a real Move, record firmware in
+  `docs/validation-status.md`, and promote the format from E1 to E3.
 - **Why first.** Move is close to Ableton formats chirashi already handles
   (`.adv`, `.adg`, `.als`), so existing XML/ZIP helpers should be reusable.
-- **Target artifact.** Move drum-rack/preset export. Confirm the exact
-  container and schema from real exported files; the common extension is
-  `.ablpreset`, but do not assume the layout.
+- **Target artifact.** `.ablpresetbundle` ZIP drum kit. Confirmed from working
+  bundles and third-party tools; `Preset.ablpreset` is the actual device
+  preset, not the container.
 - **Research checklist.**
   - Export a drum rack from Move and inspect the file container.
   - Compare with exported `.adg`/`.adv` XML where possible.
@@ -109,9 +116,13 @@ Priority is roughly top to bottom.
 
 ## Suggested next step
 
-If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output,
-then promote it to `v1.9.0`.
+If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output
+and the new Ableton Move `.ablpresetbundle` output, then promote them once
+they import cleanly.
 
 If hardware is not available: gather real fixtures for formats that already
-have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`). This raises confidence
-without writing new format code, and makes the next release more trustworthy.
+have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move). This raises
+confidence without writing new format code, and makes the next release more
+trustworthy. Akai MPC Sample remains blocked on a real project template;
+Synthstrom Deluge is the next code-available target because its firmware is
+open source.
