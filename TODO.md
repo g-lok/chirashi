@@ -24,7 +24,7 @@ Planning docs:
 - [x] Tonverk `.eldrum` output and reader (v1.9.0-rc1)
 - [x] Ableton Move drum-kit output and reader (`.ablpresetbundle`, E1)
 - [ ] Akai MPC Sample project output (blocked on real template)
-- [ ] Synthstrom Deluge kit output (firmware is open source)
+- [x] Synthstrom Deluge kit output and reader (E1)
 - [ ] 1010music Bento output (research required)
 - [ ] Fix `.el` writer companion WAV layout
 - [ ] Add read support for `.xpm`, or mark it output-only in docs

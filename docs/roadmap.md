@@ -51,20 +51,31 @@ Take one format per branch.
 - **Done when.** A template-driven encoder produces a file that opens on the
   device, not just a structurally plausible file.
 
-### 3. Synthstrom Deluge
+### 3. Synthstrom Deluge — implemented (E1)
 
+- **Status.** Deluge kit XML encoder and reader implemented. A kit is a single
+  XML file under `KITS/` plus one WAV per pad under `SAMPLES/<kit>/`. Pads are
+  `soundSources/sound` entries in kit order; audio is forced to 44.1 kHz/16-bit
+  PCM. Validated against the open-source firmware loader and by round-trip
+  tests; real Deluge import is still pending.
+- **Remaining.** Import a generated kit on real hardware, record the firmware
+  version in `docs/validation-status.md`, and promote the format from E1 to E3.
 - **Why third.** Deluge firmware is open source, so the format can be derived
   from code rather than guessed.
-- **Reference.** `SynthstromAudible/DelugeFirmware` on GitHub (kit/song XML
-  loaders). Also collect a real kit and song export.
-- **Research checklist.**
-  - Read the firmware kit and drum loading code.
-  - Confirm XML element order, folder layout, sample path rules, and limits.
-  - Identify which file should be generated for a sliced drum kit.
-- **Implementation.**
-  - Prefer a kit XML writer plus per-slice WAVs if that is what the firmware
-    expects.
-  - Add a reader only if round-trip support is useful.
+- **Reference.** `SynthstromAudible/DelugeFirmware` on GitHub (`Kit::readFromFile`,
+  `Sound::readFromFile`, `Sound::createParamManagerForLoading`). Real kit
+  exports confirm the `KITS/*.XML` + `SAMPLES/` layout.
+- **Firmware facts captured.**
+  - Each `<sound>` must create a ParamManager or the kit loads as
+    `FILE_CORRUPTED`. A `<defaultParams>` block per sound is enough; the loader
+    calls `createParamManagerForLoading` before reading it.
+  - The kit root also needs `<defaultParams>` and `<selectedDrumIndex>`.
+  - Pad order is the `soundSources` order; the XML does not store MIDI notes.
+  - Sample references may be SD-root paths (`SAMPLES/<kit>/sliceNN.wav`) or
+    bare filenames inside `KITS/<kitName>/`; the firmware tries several
+    alternate paths.
+  - A pad sample uses `osc1 type="sample"` with `loopMode="1"` (ONCE) and
+    `zone endSamplePos` set to the frame count.
 - **Done when.** A generated kit opens on firmware and all pads map to the
   intended slices.
 
@@ -116,13 +127,12 @@ Priority is roughly top to bottom.
 
 ## Suggested next step
 
-If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output
-and the new Ableton Move `.ablpresetbundle` output, then promote them once
-they import cleanly.
+If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output,
+the new Ableton Move `.ablpresetbundle` output, and the Deluge kit output,
+then promote each format once it imports cleanly.
 
 If hardware is not available: gather real fixtures for formats that already
-have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move). This raises
-confidence without writing new format code, and makes the next release more
-trustworthy. Akai MPC Sample remains blocked on a real project template;
-Synthstrom Deluge is the next code-available target because its firmware is
-open source.
+have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move, Deluge). This
+raises confidence without writing new format code, and makes the next release
+more trustworthy. Akai MPC Sample remains blocked on a real project template;
+1010music Bento is the next research target.

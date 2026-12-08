@@ -86,7 +86,7 @@ it. `E1`/`E2` are the strongest evidence currently available.
 | EXS24 | — | — | — | E0 | None | Not implemented (TODO) |
 | Akai MPC Sample project | `.xpj` | — | — | E0 | None | Blocked: needs a real device template |
 | Ableton Move | `move`, `ablpreset` | yes | yes | E1 | Low–medium | ZIP drum kit (`Preset.ablpreset`, `BundleInfo.json`, WAVs); reverse-engineered schema 1.8.3; needs a real Move import |
-| Synthstrom Deluge | — | — | — | E0 | None | Roadmap item 3 |
+| Synthstrom Deluge | `deluge`, `.XML` | yes | yes | E1 | Low–medium | Kit XML + per-slice WAVs; derived from open-source firmware loader; needs a real Deluge import |
 | 1010music Bento | — | — | — | E0 | None | Roadmap item 4 |
 
 ## Current fixtures

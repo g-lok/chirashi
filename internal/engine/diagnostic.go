@@ -250,6 +250,8 @@ func detectFormatName(ext string, data []byte) string {
 		return "Digitakt II Preset"
 	case ".eldrum":
 		return "Elektron Tonverk Drum Set"
+	case ".xml":
+		return "Synthstrom Deluge Kit"
 	case ".pti":
 		return "Polyend Tracker Sample"
 	case ".ot":
@@ -419,6 +421,10 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		plan.OutputSampleRate = eldrumSampleRate
 		plan.OutputBitDepth = eldrumBitDepth
 	}
+	if cfg.Format == "deluge" {
+		plan.OutputSampleRate = delugeSampleRate
+		plan.OutputBitDepth = delugeBitDepth
+	}
 
 	// Channel action
 	if cfg.Format == "eldrum" {
@@ -435,6 +441,8 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 	// Sample rate action
 	if cfg.Format == "eldrum" {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Tonverk)", eldrumSampleRate)
+	} else if cfg.Format == "deluge" {
+		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Deluge)", delugeSampleRate)
 	} else if cfg.SampleRate > 0 {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz", cfg.SampleRate)
 	} else {
@@ -468,6 +476,12 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 			ext = "/" + kit + ".eldrum"
 		}
 
+		outputPath := baseName + ext
+		if cfg.Format == "deluge" {
+			kit := sanitizeDelugeKitName(filepath.Base(baseName))
+			outputPath = filepath.Join(filepath.Dir(baseName), "KITS", kit+".XML")
+		}
+
 		endSlice := startSlice + len(c.CuePoints) - 1
 		if len(c.CuePoints) == 0 {
 			endSlice = startSlice
@@ -475,7 +489,7 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 
 		plan.Splits = append(plan.Splits, SplitPlan{
 			FileIndex:  i + 1,
-			OutputPath: baseName + ext,
+			OutputPath: outputPath,
 			SliceCount: len(c.CuePoints),
 			SliceRange: fmt.Sprintf("%d..%d", startSlice, endSlice),
 		})

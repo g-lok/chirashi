@@ -29,6 +29,7 @@ CLI tool for converting between sliced instrument formats used in hardware sampl
   - [CAF — Apple Loops](#caf--apple-loops)
   - [Ableton Live presets](#ableton-live-presets)
   - [Ableton Move kits](#ableton-move-kits)
+  - [Synthstrom Deluge kits](#synthstrom-deluge-kits)
   - [Renoise XRNI](#renoise-xrni)
   - [Polyend Tracker (PTI)](#polyend-tracker-pti)
   - [Elektron Octatrack (OT)](#elektron-octatrack-ot)
@@ -164,6 +165,12 @@ Convert a REX2 to an Ableton Move drum kit (up to 16 pads):
 chirashi loop.rx2 -f move -o move_kit.ablpresetbundle
 ```
 
+Convert a REX2 to a Synthstrom Deluge kit (up to 128 pads):
+
+```bash
+chirashi loop.rx2 -f deluge -e ./deluge
+```
+
 Convert an Ableton Simpler preset to AIFF with slice markers:
 
 ```bash
@@ -247,6 +254,7 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Polyend Tracker   | `.pti`                   | All      | pure Go parser                                                                             |
 | Octatrack         | `.ot`                    | All      | reads `.ot` sidecar + companion `.wav`                                                     |
 | Elektron Tonverk  | `.eldrum`                | All      | reads drum-set TOML + companion WAVs from same folder                                     |
+| Synthstrom Deluge | `.XML`                   | All      | reads kit XML + referenced WAVs from `SAMPLES/`                                           |
 | OP-XY             | `.xy`                    | All      | ZIP container (patch.json + per-slice WAVs)                                                |
 | Bitwig Studio     | `.multisample`          | All      | ZIP container (multisample.xml + WAVs)                                                     |
 | Akai Legacy MPC   | `.pgm`                   | All      | reads MPC 1000/500/2500 drum programs (PGM)                |
@@ -292,6 +300,7 @@ real-file or hardware verification.
 | Ableton ALS           | `als`     | `.als` + `.wav`        | —            | Live Set XML + per-slice WAVs                         |
 | Ableton ADG           | `adg`     | `.adg` + WAVs          | 92           | Drum Rack XML + per-pad WAVs; notes 36..127           |
 | Ableton Move          | `move`    | `.ablpresetbundle`     | 16 pads      | ZIP drum kit: 44.1kHz/16-bit, notes 36..51            |
+| Synthstrom Deluge     | `deluge`  | `KITS/*.XML` + WAVs   | 128 pads     | Kit XML + `SAMPLES/<kit>/` WAVs; 44.1kHz/16-bit       |
 | REX2                  | `rx2`     | `.rx2`                 | 1024         | Pure Go encoder; bit-perfect bitstream                |
 
 ## Format details
@@ -405,6 +414,50 @@ KitName.ablpresetbundle
 chirashi break.rx2 -f move -e ./move-kits              # auto-split every 16 slices
 chirashi break.wav -f move -o ./move-kits/break.ablpresetbundle
 chirashi break.ablpresetbundle -f wav -o break.wav     # read a Move kit back
+```
+
+### Synthstrom Deluge kits
+
+Deluge drum kits are a single XML preset under `KITS/` plus one WAV per pad
+under `SAMPLES/`:
+
+```
+out/
+├── KITS/
+│   └── KitName.XML
+└── SAMPLES/
+    └── KitName/
+        ├── slice01.wav
+        └── ...
+```
+
+- **128 pads** — every `soundSources/sound` becomes one pad in kit order.
+  Inputs with more than 128 slices auto-split into multiple kits
+  (`KitName_01.XML`, `KitName_02.XML`, ...). Nothing is truncated.
+- **Device audio spec** — WAVs are forced to **44.1 kHz, 16-bit PCM**. The
+  Deluge accepts mono and stereo, and both are preserved. `--sample-rate` and
+  `--bit-rate` cannot override these requirements.
+- **Pad playback** — each pad uses `osc1 type="sample"`, `loopMode="1"` (ONCE),
+  and an end position equal to the slice frame count, so a pad tap plays the
+  whole slice. Every sound also carries a `defaultParams` block; the firmware
+  needs it to build a ParamManager, otherwise the kit loads as `FILE_CORRUPTED`.
+- **`-o` behaviour** — `-o out/kit.XML` creates `out/KITS/kit.XML` plus
+  `out/SAMPLES/kit/slice01.wav`. When the 128-pad limit forces a split, the
+  path becomes a base pattern (`kit_01.XML`, `kit_02.XML`, ...).
+- **SD card layout** — copy the generated `KITS/` and `SAMPLES/` trees to the
+  root of the Deluge SD card. Kit sample references are stored as
+  `SAMPLES/<kit>/<file>.wav`.
+- **Reading** — an `.XML` input is parsed as a Deluge kit. Sample `fileName`
+  references are resolved against the SD-card root, the kit directory, and the
+  firmware's alternate flattened layout. Pads stay in `soundSources` order.
+- **Validation** — encoder and reader have structural and round-trip tests.
+  The format was derived from the open-source Deluge firmware loader. Real
+  Deluge import is still pending (evidence level E1).
+
+```bash
+chirashi break.rx2 -f deluge -e ./deluge              # auto-split every 128 slices
+chirashi break.wav -f deluge -o ./deluge/break.XML
+chirashi break.XML -f wav -o break.wav                # read a Deluge kit back
 ```
 
 ### Renoise XRNI

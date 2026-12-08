@@ -1,8 +1,9 @@
 # Device slice limits — audit and plan
 
-Status: release candidate. Tonverk `.eldrum` and Ableton Move
-`.ablpresetbundle` support are implemented and covered by structural tests;
-real hardware/software import validation is still pending.
+Status: release candidate. Tonverk `.eldrum`, Ableton Move
+`.ablpresetbundle`, and Synthstrom Deluge kit support are implemented and
+covered by structural tests; real hardware/software import validation is still
+pending.
 
 ## Why `deviceMaxSlices` is incomplete
 
@@ -40,6 +41,7 @@ format aliases bypass the table entirely.
 | Elektron multi-sample | `el` | 64 | Existing mapping limit |
 | Digitakt II | `dt2pst` | 64 | 64 slice slots |
 | Tonverk drum set | `eldrum` | 8 | 8 subtracks/pads |
+| Synthstrom Deluge | `deluge` | 128 | 128 pad rows (`kMaxMIDIValue`) |
 | Renoise XRNI | `xrni` | 92 | MIDI 36..127 (92 notes) |
 | Ableton Drum Rack | `adg` | 92 | MIDI 36..127 (92 notes) |
 | Akai MPC modern | `xpm` | 128 | 128 pads |
@@ -61,6 +63,7 @@ canonicalise to `move` before the limit lookup.
 
 - [x] Add `eldrum` reader/encoder.
 - [x] Add Ableton Move `.ablpresetbundle` reader/encoder (16-pad limit).
+- [x] Add Synthstrom Deluge kit XML reader/encoder (128-pad limit).
 - [x] Add complete limit table and canonical alias resolver.
 - [x] Remove silent truncation from PGM, SP-404, SXT, XRNI, XY, XPM.
 - [x] Add multisample 104-slice guard.

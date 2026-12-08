@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Voice_Envelope_Hold` from the slice duration.
 - **`.ablpresetbundle` reader**: parses pad `sampleUri` references, loads the
   bundled WAVs, and sorts pads by `receivingNote`.
+- **Synthstrom Deluge kits (`deluge`)**: new encoder writes
+  `KITS/<kit>.XML` plus `SAMPLES/<kit>/sliceNN.wav`. Every `soundSources`
+  entry becomes one pad, capped at 128 with no-loss splitting. Audio is forced
+  to 44.1 kHz/16-bit PCM (mono or stereo). Each sound includes a
+  `defaultParams` block so the firmware creates a ParamManager; pads use
+  `osc1 type="sample"` with ONCE loop mode and an exact end position.
+- **Deluge kit reader**: parses `.XML` kit files, resolves `fileName`
+  references through the SD-card root, kit directory, and firmware alternate
+  paths, and returns pads in `soundSources` order.
 - **Sample provenance note**: `samples/README.md` records SHA-256 checksums
   and warns that fixture provenance/licensing is not fully verified.
 

@@ -419,3 +419,45 @@ audio format. Real Move import is still needed before claiming E2/E3.
 - Related Files: internal/engine/encoder_move.go, internal/engine/reader_move.go
 - Tags: ableton-move, ablpresetbundle, zip, drum-rack
 - Promoted: AGENTS.md, docs/validation-status.md
+
+---
+
+## [LRN-20261207-DELUGE] insight
+
+**Logged**: 2026-12-07T00:00:00Z
+**Priority**: high
+**Status**: promoted
+**Area**: backend
+
+### Summary
+Deluge kits load as FILE_CORRUPTED unless every sound creates a ParamManager
+
+### Details
+`Kit::readFromFile` delegates each `<sound>` to `Sound::readFromFile`. A sound
+with no param tags never creates a `ParamManagerForTimeline`, and the kit is
+rejected. Adding a `<defaultParams>` element (even empty or with only
+`oscAVolume`/`volume`/`envelope1`) triggers `ENSURE_PARAM_MANAGER_EXISTS` ->
+`createParamManagerForLoading`, which sets up patching, calls `initParams`, and
+backs the manager up with the song.
+
+The kit root needs the same treatment: `<defaultParams>` plus
+`<selectedDrumIndex>` so the loader can set the selected pad.
+
+Other firmware facts:
+- A kit is `<root>/KITS/<name>.XML` plus samples under `<root>/SAMPLES/`.
+- `soundSources` order is the pad order; MIDI notes are not stored.
+- Sample lookup tries the real SD-root path, a bare filename inside
+  `KITS/<kitName>/`, then the flattened `SAMPLES/...` alternate.
+- Real pads use `osc1 type="sample" loopMode="1"` (ONCE) and
+  `zone endSamplePos` equal to the frame count.
+
+### Suggested Action
+When generating Deluge kits, always emit per-sound `<defaultParams>` and a
+root `<defaultParams>`. Round-trip tests must re-read the generated XML and
+assert pad count, frame lengths, and sample references.
+
+### Metadata
+- Source: research
+- Related Files: internal/engine/encoder_deluge.go, internal/engine/reader_deluge.go
+- Tags: synthstrom-deluge, xml, param-manager, drum-kit
+- Promoted: AGENTS.md, docs/validation-status.md, docs/roadmap.md

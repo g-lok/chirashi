@@ -423,6 +423,7 @@ func TestFileNameLimit(t *testing.T) {
 		{"adg", 255},
 		{"dt2pst", 12},
 		{"eldrum", 16},
+		{"deluge", 64},
 	}
 	for _, tt := range tests {
 		got := fileNameLimit(tt.format)
@@ -694,6 +695,7 @@ func TestDeviceMaxSlices(t *testing.T) {
 		"dt2pst":      64,
 		"el":          64,
 		"eldrum":      8,
+		"deluge":      128,
 		"sp404":       160,
 		"sp404mk2":    160,
 		"pgm":         64,

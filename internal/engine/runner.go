@@ -41,6 +41,7 @@ var deviceMaxSlices = map[string]int{
 	"als":             0,
 	"adg":             92, // MIDI 36..127
 	"eldrum":          eldrumMaxSlots,
+	"deluge":          delugeMaxPads,
 	"sp404":           160,
 	"sp404mk2":        160,
 	"pgm":             64,
@@ -266,6 +267,10 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 			}
 		case "eldrum":
 			if err := ForceELDrumSpec(&chunks[i]); err != nil {
+				return err
+			}
+		case "deluge":
+			if err := ForceDelugeSpec(&chunks[i]); err != nil {
 				return err
 			}
 		case "move":
@@ -816,6 +821,10 @@ func writeOutputFiles(basePath string, extraction *SliceExtraction, cfg Pipeline
 		parentDir := filepath.Dir(basePath)
 		return EncodeELDrum(parentDir, extraction, filepath.Base(basePath))
 
+	case "deluge":
+		parentDir := filepath.Dir(basePath)
+		return EncodeDelugeKit(parentDir, extraction, filepath.Base(basePath))
+
 	default:
 		path := basePath + ".wav"
 		outDir := filepath.Dir(path)
@@ -931,6 +940,8 @@ func fileNameLimit(format string) int {
 		return 31
 	case "eldrum":
 		return eldrumNameLimit
+	case "deluge":
+		return delugeNameLimit
 	default:
 		return 255
 	}
@@ -1173,7 +1184,7 @@ func buildSingleOutput(slices []SliceExtraction) []SliceExtraction {
 	}
 }
 
-var inputExtensions = []string{".rex", ".rx2", ".rcy", ".xrni", ".als", ".adv", ".adg", ".wav", ".aif", ".aiff", ".caf", ".pti", ".ot", ".xy", ".dt2pst", ".multisample", ".pgm", ".sxt", ".mod", ".8svx", ".16sv", ".iff", ".txw", ".eldrum", ".w01", ".w02", ".w03", ".w04", ".w05", ".w06", ".w07", ".w08", ".w09", ".w10", ".w11", ".w12", ".w13", ".w14", ".w15", ".w16", ".w17", ".w18", ".w19", ".w20", ".w21", ".w22", ".w23", ".w24", ".w25", ".w26", ".w27", ".w28", ".w29", ".w30", ".w31", ".w32"}
+var inputExtensions = []string{".rex", ".rx2", ".rcy", ".xrni", ".als", ".adv", ".adg", ".wav", ".aif", ".aiff", ".caf", ".pti", ".ot", ".xy", ".dt2pst", ".multisample", ".pgm", ".sxt", ".mod", ".8svx", ".16sv", ".iff", ".txw", ".eldrum", ".xml", ".w01", ".w02", ".w03", ".w04", ".w05", ".w06", ".w07", ".w08", ".w09", ".w10", ".w11", ".w12", ".w13", ".w14", ".w15", ".w16", ".w17", ".w18", ".w19", ".w20", ".w21", ".w22", ".w23", ".w24", ".w25", ".w26", ".w27", ".w28", ".w29", ".w30", ".w31", ".w32"}
 
 func isSupportedInput(ext string) bool {
 	ext = strings.ToLower(ext)
