@@ -461,3 +461,80 @@ assert pad count, frame lengths, and sample references.
 - Related Files: internal/engine/encoder_deluge.go, internal/engine/reader_deluge.go
 - Tags: synthstrom-deluge, xml, param-manager, drum-kit
 - Promoted: AGENTS.md, docs/validation-status.md, docs/roadmap.md
+
+---
+
+## [LRN-20261210-EL] correction
+
+**Logged**: 2026-12-10T00:00:00Z
+**Priority**: high
+**Status**: promoted
+**Area**: backend
+
+### Summary
+
+EL mapping must reference the WAV that is actually written
+
+### Details
+
+The `.el` writer emitted `sample = 'slice_01.wav'`, `slice_02.wav`, … but the
+runner only ever wrote one `<base>.wav`. Every sample slot pointed at a missing
+file. Tonverk multi-sample mappings support a single-file mode: all slots
+reference the same WAV and select a region with `trim-start`/`trim-end`.
+Real single-file exports use `trim-end` equal to the next `trim-start`, so the
+range is `[start, end)` — trim-end is exclusive, unlike SFX loop ends.
+
+### Suggested Action
+
+Emit `sample = '<base>.wav'` plus `trim-start`/`trim-end` from cue positions.
+A CLI test must parse the mapping's sample slot and `os.Stat` the referenced
+file, so a missing companion WAV fails the suite.
+
+### Metadata
+
+- Source: correction
+- Related Files: internal/engine/encoder_el.go, internal/engine/runner.go
+- Tags: elektron, el, multi-sample, trim, tonverk
+- Promoted: AGENTS.md, README.md, docs/validation-status.md
+
+---
+
+## [LRN-20261210-XPM] best_practice
+
+**Logged**: 2026-12-10T00:00:00Z
+**Priority**: medium
+**Status**: promoted
+**Area**: backend
+
+### Summary
+
+XPM drum pads are keygroup Instruments with trimmed WAV regions
+
+### Details
+
+`.xpm` has two shapes under the same `MPCVObject` root: `Program type="Drum"`
+(pads) and `Program type="Keygroup"` (multi-samples). Both store audio in
+`Program/Instruments/Instrument/Layers/Layer`. A chop-based drum program writes
+one WAV and gives each pad the same `SampleName` with different
+`SampleStart`/`SampleEnd`, so a reader must trim the referenced WAV per layer.
+
+Other facts:
+
+- `SampleName` is normally the filename without extension; the file uses
+  uppercase `.WAV` on MPC hardware.
+- `SampleEnd=0` means "to the end of the file".
+- `Active` may be `True`/`true`, `False`/`false`, and may be absent.
+- Sample lookup is relative to the `.xpm` directory, not a global library.
+
+### Suggested Action
+
+Implement `.xpm` readers as `PathReader`, resolve headers case-insensitively on
+Linux, and test a drum round-trip plus a keygroup fixture with uppercase
+`.WAV` and `SampleEnd=0`.
+
+### Metadata
+
+- Source: research
+- Related Files: internal/engine/reader_xpm.go, internal/engine/encoder_xpm.go
+- Tags: akai, mpc, xpm, keygroup, drum-program
+- Promoted: AGENTS.md, README.md, docs/validation-status.md

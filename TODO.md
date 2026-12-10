@@ -26,8 +26,8 @@ Planning docs:
 - [ ] Akai MPC Sample project output (blocked on real template)
 - [x] Synthstrom Deluge kit output and reader (E1)
 - [ ] 1010music Bento output (research required)
-- [ ] Fix `.el` writer companion WAV layout
-- [ ] Add read support for `.xpm`, or mark it output-only in docs
+- [x] Fix `.el` writer companion WAV layout (single shared WAV + trim points)
+- [x] Add read support for `.xpm` (drum + keygroup)
 - [ ] Add EXS24 output format
 - [ ] Multi-channel output (>2 channels)
 - [ ] D2PST companion WAV lookup via manifest.xml (currently requires matching

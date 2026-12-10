@@ -255,6 +255,7 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Octatrack         | `.ot`                    | All      | reads `.ot` sidecar + companion `.wav`                                                     |
 | Elektron Tonverk  | `.eldrum`                | All      | reads drum-set TOML + companion WAVs from same folder                                     |
 | Synthstrom Deluge | `.XML`                   | All      | reads kit XML + referenced WAVs from `SAMPLES/`                                           |
+| Akai MPC          | `.xpm`                   | All      | reads drum/keygroup XML + companion WAVs; honours pad trim points                         |
 | OP-XY             | `.xy`                    | All      | ZIP container (patch.json + per-slice WAVs)                                                |
 | Bitwig Studio     | `.multisample`          | All      | ZIP container (multisample.xml + WAVs)                                                     |
 | Akai Legacy MPC   | `.pgm`                   | All      | reads MPC 1000/500/2500 drum programs (PGM)                |
@@ -266,8 +267,7 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Amiga IFF         | `.8svx`, `.16sv`, `.iff` | All      | classic Amiga 8-bit/16-bit mono                                                            |
 | ProTracker MOD    | `.mod`                   | All      | extracts all embedded 8-bit samples                                                        |
 
-`.xpm` is output-only; no reader is registered. See
-[docs/validation-status.md](docs/validation-status.md) for which formats have
+See [docs/validation-status.md](docs/validation-status.md) for which formats have
 real-file or hardware verification.
 
 ### Output formats
@@ -286,10 +286,10 @@ real-file or hardware verification.
 | Roland SP-404 MKII    | `sp404` / `sp404mk2` | Directory              | 160 pads     | SD-card ready ROLAND/SP-404MK2/IMPORT layout + 48kHz WAVs |
 | SFZ mapping           | `sfz`             | `.sfz` + `.wav`        | —            | Plain WAV + .sfz sidecar (open standard)              |
 | Decent Sampler        | `ds`      | `.dspreset` + `.wav`   | —            | Plain WAV + .dspreset sidecar (free sampler)          |
-| Akai MPC program      | `xpm`             | `.xpm` + `.wav`        | 128          | Modern XML program (MPC Live/One/X)                   |
+| Akai MPC program      | `xpm`     | `.xpm` + `.wav`        | 128          | Modern XML program; drum + keygroup reader            |
 | Akai Legacy MPC       | `pgm`             | `.pgm` + `.wav`        | 64 pads      | Binary program for MPC 1000/500/2500                  |
 | Reason NN-XT          | `sxt` / `nnxt`    | `.sxt` + `.wav`        | 104 notes    | IFF/FORM binary patch for Reason NN-XT                |
-| Elektron multi-sample | `el`      | `_slices.txt` + `.wav` | 64           | TOML-like config + companion WAV                      |
+| Elektron multi-sample | `el`      | `_slices.txt` + `.wav` | 64           | TOML-like config; single shared WAV with trim points  |
 | Elektron Tonverk      | `eldrum`  | `.eldrum` + WAVs       | 8 pads       | Drum-set folder: 48kHz/24-bit mono, fixed pitches      |
 | Digitakt II           | `dt2pst`  | `.dt2pst`              | 64           | ZIP with manifest.json + WAV + binary preset          |
 | Yamaha TX16W          | `tx16w`   | `.txw`                 | —            | 12-bit mono (Typhoon OS)                              |
@@ -511,9 +511,16 @@ Modern XML-based drum programs (`.xpm`) for **MPC Live, One, X, and Force**. Map
 - Produces `.xpm` sidecar + companion `.wav`
 - Maps slice points directly to MPC pad start/end parameters
 - Compatible with MPC Software 2.11+ and standalone OS
+- **Reader** — parses both drum (`type="Drum"`) and keygroup
+  (`type="Keygroup"`) programs, loads the companion WAVs, and trims each
+  `SampleStart`/`SampleEnd` region into one slice per active layer. Sample names
+  without an extension resolve to `.wav`/`.WAV` case-insensitively.
+- Overlapping pads that chop the same WAV into regions are reconstructed as
+  separate slices.
 
 ```bash
 chirashi loop.rx2 -f xpm -o mpc_kit.xpm
+chirashi mpc_kit.xpm -f wav -o rebuilt.wav
 ```
 
 ### Akai Legacy MPC Program (PGM)
@@ -592,11 +599,19 @@ chirashi loop.rx2 -f ds -o decent_kit.dspreset
 
 ### Elektron multi-sample (EL)
 
-Two-file output: a `.wav` companion and a `_slices.txt` configuration file. The text format (TOML-like) defines key-zones, velocity layers, and sample slot mappings. Each slice is assigned to a sequential MIDI note starting at C1 (note 24).
+Two-file output: a `.wav` companion and a `_slices.txt` configuration file. The
+text format (TOML-like) defines key-zones, velocity layers, and sample slot
+mappings. Each slice is assigned to a sequential MIDI note starting at C1
+(note 24).
+
+All sample slots reference the one companion WAV and use `trim-start` /
+`trim-end` (exclusive) to select the slice region. This is Tonverk's
+single-file multi-sample mode, so the mapping never points at per-slice WAVs
+that were not written.
 
 **Limits:** 64 max slices.
 
-```
+```toml
 # ELEKTRON MULTI-SAMPLE MAPPING FORMAT
 version = 0
 name = 'chirashi'
@@ -610,7 +625,9 @@ velocity = 0.49411765
 strategy = 'Forward'
 
 [[key-zones.velocity-layers.sample-slots]]
-sample = 'slice_01.wav'
+sample = 'chirashi.wav'
+trim-start = 0
+trim-end = 22050
 ```
 
 ### Elektron Tonverk drum set (ELDRUM)

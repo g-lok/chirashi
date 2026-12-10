@@ -47,7 +47,8 @@ var rootCmd = &cobra.Command{
 	Long: `Converts sliced instruments (REX, RX2, RCY, XRNI, ADV, ALS, ADG) into hardware sampler
 formats: WAV, PTI (Polyend Tracker), OT (Octatrack), OP-1 AIFF, XY preset (OP-XY),
 Ableton Move kits (.ablpresetbundle), Elektron multi-sample text, Tonverk drum sets
-(.eldrum), Synthstrom Deluge kits (.XML), DT2 preset (Digitakt II).
+(.eldrum), Synthstrom Deluge kits (.XML), Akai MPC programs (.xpm), DT2 preset
+(Digitakt II).
 Supports concurrency, resampling, mono downmix, and slice grouping.`,
 	Args: cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {

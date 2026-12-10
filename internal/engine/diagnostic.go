@@ -252,6 +252,8 @@ func detectFormatName(ext string, data []byte) string {
 		return "Elektron Tonverk Drum Set"
 	case ".xml":
 		return "Synthstrom Deluge Kit"
+	case ".xpm":
+		return "Akai MPC Program"
 	case ".pti":
 		return "Polyend Tracker Sample"
 	case ".ot":

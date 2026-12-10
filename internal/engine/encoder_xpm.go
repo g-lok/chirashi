@@ -44,8 +44,23 @@ type xpmObject struct {
 // EncodeXPM writes an Akai MPC modern drum program (.xpm).
 // It maps each slice to a pad (Instrument 1-128).
 func EncodeXPM(w io.Writer, extraction *SliceExtraction, wavName string, programName string) error {
-	if len(extraction.CuePoints) > 128 {
-		return fmt.Errorf("cannot encode XPM: %d slices exceeds MPC limit of 128", len(extraction.CuePoints))
+	cues := extraction.CuePoints
+	if len(cues) == 0 {
+		// An unsliced input is still one playable pad. Without this the
+		// program is empty and neither MPC nor the reader can load anything.
+		cues = []WavCueMarker{{SliceID: 0, Position: 0, Label: "Slice 01"}}
+	}
+	if len(cues) > 128 {
+		return fmt.Errorf("cannot encode XPM: %d slices exceeds MPC limit of 128", len(cues))
+	}
+
+	totalFrames := extraction.TotalFrames
+	if totalFrames <= 0 {
+		channels := extraction.Metadata.Channels
+		if channels < 1 {
+			channels = 1
+		}
+		totalFrames = len(extraction.Interleaved) / channels
 	}
 
 	obj := xpmObject{
@@ -56,14 +71,13 @@ func EncodeXPM(w io.Writer, extraction *SliceExtraction, wavName string, program
 		},
 	}
 
-	for i, cp := range extraction.CuePoints {
-		if i >= 128 {
-			break
+	for i, cp := range cues {
+		end := totalFrames
+		if i+1 < len(cues) {
+			end = int(cues[i+1].Position)
 		}
-
-		end := extraction.TotalFrames
-		if i+1 < len(extraction.CuePoints) {
-			end = int(extraction.CuePoints[i+1].Position)
+		if end > totalFrames {
+			end = totalFrames
 		}
 
 		inst := xpmInstrument{

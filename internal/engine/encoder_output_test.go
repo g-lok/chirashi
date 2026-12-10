@@ -624,7 +624,7 @@ func TestEncodeOP1_Basic(t *testing.T) {
 func TestEncodeEL_Basic(t *testing.T) {
 	ext := testExtraction()
 	var buf bytes.Buffer
-	if err := EncodeEL(&buf, ext, "test_name"); err != nil {
+	if err := EncodeEL(&buf, ext, "test_name", "test_name.wav"); err != nil {
 		t.Fatalf("EncodeEL: %v", err)
 	}
 	output := buf.String()
@@ -634,11 +634,17 @@ func TestEncodeEL_Basic(t *testing.T) {
 	if !strings.Contains(output, "[[key-zones]]") {
 		t.Fatal("missing key-zones")
 	}
-	if !strings.Contains(output, "slice_01.wav") {
-		t.Fatal("missing slice_01.wav")
+	if !strings.Contains(output, "sample = 'test_name.wav'") {
+		t.Fatal("mapping does not reference companion WAV")
 	}
-	if !strings.Contains(output, "slice_02.wav") {
-		t.Fatal("missing slice_02.wav")
+	if strings.Contains(output, "slice_01.wav") {
+		t.Fatal("mapping still references a per-slice WAV that is never written")
+	}
+	if !strings.Contains(output, "trim-start = 22050") {
+		t.Fatal("missing trim-start for second slice")
+	}
+	if !strings.Contains(output, "trim-end = 44100") {
+		t.Fatal("missing exclusive trim-end for final slice")
 	}
 }
 

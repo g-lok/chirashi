@@ -358,6 +358,7 @@ func TestFormat_FLAG_EL(t *testing.T) {
 
 	txtFound := false
 	wavFound := false
+	var mapping string
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		if strings.HasSuffix(e.Name(), "_slices.txt") {
@@ -366,10 +367,11 @@ func TestFormat_FLAG_EL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(data), "ELEKTRON MULTI-SAMPLE") {
+			mapping = string(data)
+			if !strings.Contains(mapping, "ELEKTRON MULTI-SAMPLE") {
 				t.Fatal("bad EL header")
 			}
-			if !strings.Contains(string(data), "[[key-zones]]") {
+			if !strings.Contains(mapping, "[[key-zones]]") {
 				t.Fatal("missing key-zones")
 			}
 		}
@@ -383,6 +385,26 @@ func TestFormat_FLAG_EL(t *testing.T) {
 	if !wavFound {
 		t.Fatal("no .wav output file found (required alongside .txt)")
 	}
+
+	// Every sample slot must reference a file that actually exists.
+	ref := elSampleReference(mapping)
+	if ref == "" {
+		t.Fatal("mapping has no sample slot")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ref)); err != nil {
+		t.Fatalf("mapping references missing sample %q: %v", ref, err)
+	}
+}
+
+func elSampleReference(mapping string) string {
+	const prefix = "sample = '"
+	for _, line := range strings.Split(mapping, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, prefix) {
+			return strings.TrimSuffix(strings.TrimPrefix(line, prefix), "'")
+		}
+	}
+	return ""
 }
 
 func TestFormat_FLAG_DT2(t *testing.T) {

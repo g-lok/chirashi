@@ -71,12 +71,12 @@ it. `E1`/`E2` are the strongest evidence currently available.
 | Elektron Tonverk | `eldrum` | yes | yes | E1 | Low–medium | Release candidate; 8-pad kit needs real Tonverk import |
 | OP-XY | `xy` | yes | yes | E1 | Low–medium | Synthetic only; needs a real preset ZIP |
 | Bitwig multisample | `multisample`, `bw` | yes | yes | E1 | Low–medium | Synthetic only; needs a real `.multisample` fixture |
-| Akai MPC (modern) | `xpm` | no | yes | E1 | Low–medium | Write-only; no `.xpm` reader. Validate in MPC software |
+| Akai MPC (modern) | `xpm` | yes | yes | E1 | Low–medium | Reads drum + keygroup XML and companion WAVs; trim points tested synthetically |
 | Akai MPC (legacy) | `pgm` | yes | yes | E1 | Low–medium | Synthetic only; needs a real PGM |
 | Reason NN-XT | `sxt`, `nnxt` | yes | yes | E1 | Low–medium | Synthetic only; needs a real SXT |
 | Polyend Tracker | `pti` | yes | yes | E1 | Medium | Well documented; still needs a real PTI fixture |
 | Roland SP-404 MKII | `sp404`, `sp404mk2` | yes | yes | E1 | Low–medium | Directory layout; needs an SD-card import test |
-| Elektron multi-sample | `el` | no | yes | E1 | Low | Writer references `slice_01.wav` but runner writes one WAV; fix pending |
+| Elektron multi-sample | `el` | no | yes | E1 | Low | Single shared WAV + `trim-start`/`trim-end`; mapping now references existing audio |
 | OP-1 drum kit | `aif-op1` | via AIFF | yes | E1 | Medium | APPL metadata and 24-slice limit; needs OP-1 import |
 | SFZ | `sfz` | no | yes | E1 | Medium | Open spec; verify with at least two SFZ players |
 | Decent Sampler | `ds` | no | yes | E1 | Medium | Verify in Decent Sampler app |

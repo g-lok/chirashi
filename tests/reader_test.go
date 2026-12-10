@@ -35,6 +35,7 @@ func TestDetectReader_ByExtension(t *testing.T) {
 		{".dt2pst", true},
 		{".eldrum", true},
 		{".xml", true},
+		{".xpm", true},
 		{".mp3", false},
 		{".flac", false},
 		{".ogg", false},

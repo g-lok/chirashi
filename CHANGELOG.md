@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deluge kit reader**: parses `.XML` kit files, resolves `fileName`
   references through the SD-card root, kit directory, and firmware alternate
   paths, and returns pads in `soundSources` order.
+- **Akai MPC program reader (`.xpm`)**: parses both drum (`type="Drum"`) and
+  keygroup (`type="Keygroup"`) XML, loads companion WAVs beside the program,
+  and trims each active layer with `SampleStart`/`SampleEnd`. Names without an
+  extension resolve case-insensitively to `.wav`/`.WAV`, so chop-based kits
+  that store several pads in one WAV round-trip.
 - **Sample provenance note**: `samples/README.md` records SHA-256 checksums
   and warns that fixture provenance/licensing is not fully verified.
 
@@ -33,12 +38,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Release workflow now marks tags containing `-` as GitHub prereleases, so
   `vX.Y.Z-rcN` no longer publishes as a normal release.
+- **Elektron multi-sample (`.el`) mapping**: sample slots now reference the one
+  companion WAV with `trim-start`/`trim-end` (exclusive), matching Tonverk's
+  single-file multi-sample mode. The old mapping referenced `slice_01.wav`,
+  `slice_02.wav`, … which were never written.
 
 ### Documentation
 
 - Added `docs/validation-status.md`, `docs/release-process.md`, and
   `docs/roadmap.md`.
-- Corrected the input format matrix: `.xpm` is output-only; no reader exists.
+- Corrected the input format matrix: `.xpm` is now documented as readable.
 
 ## [1.9.0-rc1] - 2026-12-06
 

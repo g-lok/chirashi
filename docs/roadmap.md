@@ -110,8 +110,6 @@ Priority is roughly top to bottom.
 
 | Item | Why it matters | Notes |
 | --- | --- | --- |
-| `.el` writer companion WAV | Writer references `slice_01.wav`, runner writes one WAV | Mapping points at missing files; fix output layout or use one WAV per slice |
-| `.xpm` reader | Report claims read support; no reader is registered | Either add a reader or mark output-only in docs |
 | Release workflow prerelease | `-rc` tags publish as normal releases | Add `prerelease: ${{ contains(github.ref_name, '-') }}` |
 | `testdata/` fixtures | Real-file tests skip in a clean checkout | Add small MOD/8SVX/TX16W/PTI/XY fixtures with licences |
 | REX1 write | Legacy `.rex` is read-only | Needs DWOP-era encoder work |
