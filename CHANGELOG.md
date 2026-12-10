@@ -5,7 +5,12 @@ All notable changes to chirashi will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.0] - 2026-12-10
+
+New formats (Tonverk drum sets, Ableton Move kits, Synthstrom Deluge kits,
+MPC programs) are covered by structural and round-trip tests; hardware
+validation is still pending. See `docs/validation-status.md` for evidence
+levels.
 
 ### Added
 
@@ -51,9 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.0-rc1] - 2026-12-06
 
-Release candidate. Tonverk `.eldrum` output is covered by structural and
-round-trip tests, but still needs validation on real Tonverk hardware before
-the final `v1.9.0` release.
+Release candidate. Superseded by 1.9.0.
 
 ### Added
 
