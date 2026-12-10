@@ -117,5 +117,26 @@ with:
 - [ ] `gh release view <tag> --json isPrerelease` matches the intent.
 - [ ] `./build/chirashi --version` (built from the tag) matches.
 - [ ] pkg.go.dev shows the new tag on its next fetch.
+- [ ] Homebrew tap and Scoop bucket point at the new version (see below).
 - [ ] New format tested on hardware if available; update
       `docs/validation-status.md`.
+
+## Package managers
+
+Downstream packaging is manual and lives outside this repository:
+
+- Homebrew tap: `g-lok/homebrew-tap`, `chirashi.rb`
+- Scoop bucket: `g-lok/scoop-bucket`, `bucket/chirashi.json`
+
+After the release is published, bump both to the new version and replace their
+hashes with the values from `CHECKSUMS.txt`. Stream the checksums instead of
+downloading archives:
+
+```bash
+gh release download vX.Y.Z -p CHECKSUMS.txt -O -
+```
+
+For the formula keep `version 'vX.Y.Z'` and update the four `sha256` lines.
+For the bucket update `version`, the Windows `url`, `hash`, and `extract_dir`
+(`chirashi-vX.Y.Z-windows-amd64`). Commit with the same style as previous
+bumps: `chirashi X.Y.Z`.
