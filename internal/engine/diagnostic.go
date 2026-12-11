@@ -185,7 +185,7 @@ func BuildFileDiagnostic(fileData []byte, sourcePath string, cfg PipelineConfig,
 	}
 
 	// Format-specific details
-	reader := DetectReader(ext)
+	reader := DetectReaderFor(ext, fileData)
 	if reader != nil {
 		diag.FormatDetails = reader.Inspect(fileData)
 		// Extract sample references for top-level display if present
@@ -251,6 +251,9 @@ func detectFormatName(ext string, data []byte) string {
 	case ".eldrum":
 		return "Elektron Tonverk Drum Set"
 	case ".xml":
+		if _, err := parseBlackboxDocument(data); err == nil {
+			return "1010music Blackbox Preset"
+		}
 		return "Synthstrom Deluge Kit"
 	case ".xpm":
 		return "Akai MPC Program"
@@ -427,6 +430,10 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		plan.OutputSampleRate = delugeSampleRate
 		plan.OutputBitDepth = delugeBitDepth
 	}
+	if cfg.Format == "blackbox" {
+		plan.OutputSampleRate = blackboxSampleRate
+		plan.OutputBitDepth = blackboxBitDepth
+	}
 
 	// Channel action
 	if cfg.Format == "eldrum" {
@@ -445,6 +452,8 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Tonverk)", eldrumSampleRate)
 	} else if cfg.Format == "deluge" {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Deluge)", delugeSampleRate)
+	} else if cfg.Format == "blackbox" {
+		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (blackbox)", blackboxSampleRate)
 	} else if cfg.SampleRate > 0 {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz", cfg.SampleRate)
 	} else {
@@ -482,6 +491,10 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		if cfg.Format == "deluge" {
 			kit := sanitizeDelugeKitName(filepath.Base(baseName))
 			outputPath = filepath.Join(filepath.Dir(baseName), "KITS", kit+".XML")
+		}
+		if cfg.Format == "blackbox" {
+			patch := sanitizeBlackboxPatchName(filepath.Base(baseName))
+			outputPath = filepath.Join(filepath.Dir(baseName), "UserPatches", "Slicer", patch, "patch.xml")
 		}
 
 		endSlice := startSlice + len(c.CuePoints) - 1

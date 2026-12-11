@@ -538,3 +538,44 @@ Linux, and test a drum round-trip plus a keygroup fixture with uppercase
 - Related Files: internal/engine/reader_xpm.go, internal/engine/encoder_xpm.go
 - Tags: akai, mpc, xpm, keygroup, drum-program
 - Promoted: AGENTS.md, README.md, docs/validation-status.md
+
+## [LRN-20261211-BLACKBOX] best_practice
+
+**Logged**: 2026-12-11T00:00:00Z
+**Priority**: medium
+**Status**: promoted
+**Area**: backend
+
+### Summary
+
+1010music blackbox has two XML dialects and shares `.xml` with Deluge
+
+### Details
+
+Blackbox slicer patches use `document → session version="1" → track
+type="slicertrack"` with cells `noteseq`, `slicer`, `samasst` in that order.
+The sample asset holds `filename`, `samstart`/`samlen`, loop points, and
+`<slices><slice pos="frame"/></slices>`. Patches carry a UTF-8 BOM. Limit is
+128 slices (`MAX_SLICES`).
+
+Legacy blackbox 1.x / tangerine / bitbox presets use flat `<cell type="sample">`
+slots plus `<cell type="asset">` entries with the real filename. Asset cells
+may omit `samstart` (audio is pre-trimmed) and use `samlen` only.
+
+Because Deluge kits also use `.xml`, extension-only dispatch is ambiguous.
+Resolve it by probing file contents: root `<kit>` is Deluge, root `<document>`
+is 1010music. `DetectReaderFor` tries each candidate reader's `Probe`.
+
+### Suggested Action
+
+Keep `.xml` dispatch content-based. When adding another `.xml` format, make its
+`Probe` validate the root element and fail fast so candidate ordering does not
+matter.
+
+### Metadata
+
+- Source: research (`blackbook`, ConvertWithMoss)
+- Related Files: internal/engine/reader_blackbox.go,
+  internal/engine/encoder_blackbox.go, internal/engine/reader.go
+- Tags: 1010music, blackbox, slicer, xml, dispatch
+- Promoted: AGENTS.md, README.md, docs/validation-status.md, docs/roadmap.md

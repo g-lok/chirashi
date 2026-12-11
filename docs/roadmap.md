@@ -79,7 +79,39 @@ Take one format per branch.
 - **Done when.** A generated kit opens on firmware and all pads map to the
   intended slices.
 
-### 4. 1010music Bento
+### 4. 1010music Blackbox — implemented (E1)
+
+- **Status.** Slicer patch encoder and reader implemented. A patch is one XML
+  file (`patch.xml`) plus one shared WAV under
+  `UserPatches/Slicer/<name>/`. Slice boundaries are frame positions in
+  `<slices><slice pos="..."/></slices>`. Audio is forced to 48 kHz/24-bit PCM.
+  The reader also accepts legacy `Presets/<name>/preset.xml` flat-cell dialects
+  (blackbox 1.x, tangerine, bitbox). Validated against `blackbook` (MIT) and
+  ConvertWithMoss (LGPLv3) and by round-trip tests; real blackbox import is
+  still pending.
+- **Remaining.** Import a generated patch on a real blackbox (record firmware
+  in `docs/validation-status.md`) and promote the format from E1 to E3. Also
+  confirm the exact firmware version that introduced `patch.xml` versus
+  `preset.xml`.
+- **Why fourth.** 1010music published enough schema detail through third-party
+  open-source tools to implement both directions without hardware.
+- **Reference.** `blackbook` patch templates and ConvertWithMoss
+  `Music1010Creator`/`Music1010Detector`.
+- **Firmware facts captured.**
+  - blackbox 2 firmware 3.x saves `track type="slicertrack"` with `noteseq`,
+    `slicer`, and `samasst` cells in that order.
+  - The sample asset stores `filename`, `samstart`/`samlen`, and loop points;
+    slices are frame offsets, sorted, including 0.
+  - Max 128 slices per slicer patch (`MAX_SLICES`).
+  - Patch files carry a UTF-8 BOM.
+  - Legacy presets use flat `<cell type="sample">` slot references plus
+    `<cell type="asset">` entries with key/velocity ranges.
+  - Sample references use backslash paths; the companion WAV normally sits
+    beside the patch file.
+- **Done when.** A generated patch opens on firmware and every slice plays from
+  the intended pad.
+
+### 5. 1010music Bento
 
 - **Status.** Research required. No confirmed format reference yet.
 - **Research checklist.**
@@ -119,18 +151,18 @@ Priority is roughly top to bottom.
 | CAF ALAC | Only PCM is written | Requires an external encoder |
 | EXS24 output | Requested feature | New format, no reference yet |
 | Multi-channel output | Only mono/stereo handled | Larger engine change; defer |
-| Hardware validation | Tonverk, MPC, OP-1, OP-XY, Deluge, Bento | Record device + firmware in validation status |
+| Hardware validation | Tonverk, MPC, OP-1, OP-XY, Deluge, blackbox, Bento | Record device + firmware in validation status |
 
 <!-- markdownlint-enable MD013 -->
 
 ## Suggested next step
 
 If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output,
-the new Ableton Move `.ablpresetbundle` output, and the Deluge kit output,
-then promote each format once it imports cleanly.
+the new Ableton Move `.ablpresetbundle` output, the Deluge kit output, and the
+blackbox slicer patch output, then promote each format once it imports cleanly.
 
 If hardware is not available: gather real fixtures for formats that already
-have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move, Deluge). This
-raises confidence without writing new format code, and makes the next release
-more trustworthy. Akai MPC Sample remains blocked on a real project template;
-1010music Bento is the next research target.
+have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move, Deluge, blackbox).
+This raises confidence without writing new format code, and makes the next
+release more trustworthy. Akai MPC Sample remains blocked on a real project
+template; 1010music Bento is the next research target.

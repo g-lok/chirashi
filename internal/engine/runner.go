@@ -42,6 +42,7 @@ var deviceMaxSlices = map[string]int{
 	"adg":             92, // MIDI 36..127
 	"eldrum":          eldrumMaxSlots,
 	"deluge":          delugeMaxPads,
+	"blackbox":        blackboxMaxSlices,
 	"sp404":           160,
 	"sp404mk2":        160,
 	"pgm":             64,
@@ -188,7 +189,7 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 		}
 
 	default:
-		reader := DetectReader(ext)
+		reader := DetectReaderFor(ext, fileData)
 		if reader == nil {
 			return fmt.Errorf("unsupported input format: %s", ext)
 		}
@@ -271,6 +272,10 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 			}
 		case "deluge":
 			if err := ForceDelugeSpec(&chunks[i]); err != nil {
+				return err
+			}
+		case "blackbox":
+			if err := ForceBlackboxSpec(&chunks[i]); err != nil {
 				return err
 			}
 		case "move":
@@ -825,6 +830,10 @@ func writeOutputFiles(basePath string, extraction *SliceExtraction, cfg Pipeline
 		parentDir := filepath.Dir(basePath)
 		return EncodeDelugeKit(parentDir, extraction, filepath.Base(basePath))
 
+	case "blackbox":
+		parentDir := filepath.Dir(basePath)
+		return EncodeBlackboxPatch(parentDir, extraction, filepath.Base(basePath))
+
 	default:
 		path := basePath + ".wav"
 		outDir := filepath.Dir(path)
@@ -942,6 +951,8 @@ func fileNameLimit(format string) int {
 		return eldrumNameLimit
 	case "deluge":
 		return delugeNameLimit
+	case "blackbox":
+		return blackboxNameLimit
 	default:
 		return 255
 	}

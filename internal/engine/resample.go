@@ -145,6 +145,17 @@ func Force48kSpec(extraction *SliceExtraction) error {
 	return nil
 }
 
+// ForceBlackboxSpec applies 1010music blackbox slicer restrictions: 48 kHz,
+// 24-bit PCM. Mono and stereo are both accepted. User rate/bit-depth flags
+// intentionally cannot override these values.
+func ForceBlackboxSpec(extraction *SliceExtraction) error {
+	if err := ForceSampleRate(extraction, blackboxSampleRate); err != nil {
+		return err
+	}
+	ConvertBitDepth(extraction, blackboxBitDepth)
+	return nil
+}
+
 // ForceELDrumSpec applies Tonverk drum-set restrictions: 48 kHz, 24-bit,
 // mono. These are hardware requirements and intentionally override user
 // sample-rate/bit-depth flags.

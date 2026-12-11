@@ -47,8 +47,8 @@ var rootCmd = &cobra.Command{
 	Long: `Converts sliced instruments (REX, RX2, RCY, XRNI, ADV, ALS, ADG) into hardware sampler
 formats: WAV, PTI (Polyend Tracker), OT (Octatrack), OP-1 AIFF, XY preset (OP-XY),
 Ableton Move kits (.ablpresetbundle), Elektron multi-sample text, Tonverk drum sets
-(.eldrum), Synthstrom Deluge kits (.XML), Akai MPC programs (.xpm), DT2 preset
-(Digitakt II).
+(.eldrum), Synthstrom Deluge kits (.XML), 1010music blackbox slicer patches,
+Akai MPC programs (.xpm), DT2 preset (Digitakt II).
 Supports concurrency, resampling, mono downmix, and slice grouping.`,
 	Args: cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -161,7 +161,7 @@ func init() {
 	rootCmd.Flags().BoolVar(&normalizeSplits, "normalize-splits", false, "Balance slices evenly across splits")
 	rootCmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress progress output")
 	rootCmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "Debug output (Zig struct diagnostics)")
-	rootCmd.Flags().StringVarP(&outputFormat, "format", "f", "wav", "Output format: wav, pti, ot, aif, aiff, aif-op1, 8svx, 16sv, tx16w, caf, xy, move, el, eldrum, deluge, dt2pst, xrni, adv, als, adg, sfz, ds, xpm, multisample, bw, sp404, sp404mk2, pgm, sxt, nnxt")
+	rootCmd.Flags().StringVarP(&outputFormat, "format", "f", "wav", "Output format: wav, pti, ot, aif, aiff, aif-op1, 8svx, 16sv, tx16w, caf, xy, move, el, eldrum, deluge, blackbox, dt2pst, xrni, adv, als, adg, sfz, ds, xpm, multisample, bw, sp404, sp404mk2, pgm, sxt, nnxt")
 	rootCmd.Flags().BoolVarP(&noSlices, "no-slices", "n", false, "Ignore REX cue points, render plain unsliced output")
 	rootCmd.Flags().StringVar(&monoMode, "mono-mode", "sum", "Mono downmix strategy: sum, left, right, difference, dual-detect")
 	rootCmd.Flags().StringVar(&libraryPath, "library-path", "", "Ableton User Library path for sample resolution")

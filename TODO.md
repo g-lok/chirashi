@@ -25,6 +25,7 @@ Planning docs:
 - [x] Ableton Move drum-kit output and reader (`.ablpresetbundle`, E1)
 - [ ] Akai MPC Sample project output (blocked on real template)
 - [x] Synthstrom Deluge kit output and reader (E1)
+- [x] 1010music Blackbox slicer patch output and reader (E1)
 - [ ] 1010music Bento output (research required)
 - [x] Fix `.el` writer companion WAV layout (single shared WAV + trim points)
 - [x] Add read support for `.xpm` (drum + keygroup)

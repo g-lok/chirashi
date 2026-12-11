@@ -30,6 +30,7 @@ CLI tool for converting between sliced instrument formats used in hardware sampl
   - [Ableton Live presets](#ableton-live-presets)
   - [Ableton Move kits](#ableton-move-kits)
   - [Synthstrom Deluge kits](#synthstrom-deluge-kits)
+  - [1010music Blackbox](#1010music-blackbox)
   - [Renoise XRNI](#renoise-xrni)
   - [Polyend Tracker (PTI)](#polyend-tracker-pti)
   - [Elektron Octatrack (OT)](#elektron-octatrack-ot)
@@ -255,6 +256,7 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Octatrack         | `.ot`                    | All      | reads `.ot` sidecar + companion `.wav`                                                     |
 | Elektron Tonverk  | `.eldrum`                | All      | reads drum-set TOML + companion WAVs from same folder                                     |
 | Synthstrom Deluge | `.XML`                   | All      | reads kit XML + referenced WAVs from `SAMPLES/`                                           |
+| 1010music Blackbox | `.xml`                  | All      | reads slicer/one-shot/multisample presets (legacy + blackbox 2) + companion WAVs           |
 | Akai MPC          | `.xpm`                   | All      | reads drum/keygroup XML + companion WAVs; honours pad trim points                         |
 | OP-XY             | `.xy`                    | All      | ZIP container (patch.json + per-slice WAVs)                                                |
 | Bitwig Studio     | `.multisample`          | All      | ZIP container (multisample.xml + WAVs)                                                     |
@@ -301,6 +303,7 @@ real-file or hardware verification.
 | Ableton ADG           | `adg`     | `.adg` + WAVs          | 92           | Drum Rack XML + per-pad WAVs; notes 36..127           |
 | Ableton Move          | `move`    | `.ablpresetbundle`     | 16 pads      | ZIP drum kit: 44.1kHz/16-bit, notes 36..51            |
 | Synthstrom Deluge     | `deluge`  | `KITS/*.XML` + WAVs   | 128 pads     | Kit XML + `SAMPLES/<kit>/` WAVs; 44.1kHz/16-bit       |
+| 1010music Blackbox    | `blackbox` | `UserPatches/Slicer/<name>/patch.xml` + WAV | 128 slices | Slicer patch + shared WAV; 48kHz/24-bit       |
 | REX2                  | `rx2`     | `.rx2`                 | 1024         | Pure Go encoder; bit-perfect bitstream                |
 
 ## Format details
@@ -458,6 +461,55 @@ out/
 chirashi break.rx2 -f deluge -e ./deluge              # auto-split every 128 slices
 chirashi break.wav -f deluge -o ./deluge/break.XML
 chirashi break.XML -f wav -o break.wav                # read a Deluge kit back
+```
+
+### 1010music Blackbox
+
+Blackbox slicer patches are a single XML preset plus one shared WAV, written
+under the device's `UserPatches/` tree:
+
+```
+out/
+└── UserPatches/
+    └── Slicer/
+        └── PatchName/
+            ├── patch.xml
+            └── PatchName.wav
+```
+
+- **128 slices** — one slicer pad stores every slice as a frame-accurate
+  `<slice pos="..."/>` entry. Inputs with more than 128 slices auto-split into
+  multiple patches (`PatchName_01`, `PatchName_02`, ...). Nothing is truncated.
+- **Device audio spec** — the shared WAV is forced to **48 kHz, 24-bit PCM**.
+  Mono and stereo are both accepted and preserved. `--sample-rate` and
+  `--bit-rate` cannot override these requirements.
+- **Patch structure** — blackbox 2 firmware 3.x layout:
+  `document → session → track type="slicertrack"` with `noteseq`, `slicer`,
+  and `samasst` cells. The sample asset carries the WAV filename, full length,
+  and the `<slices>` block. The file starts with a UTF-8 BOM, matching patches
+  saved by the device.
+- **`-o` behaviour** — `-o out/chop.wav` creates
+  `out/UserPatches/Slicer/chop/patch.xml` plus `.../chop.wav`. When the
+  128-slice limit forces a split, the path becomes a base pattern.
+- **SD card layout** — copy the generated `UserPatches/` tree to the card root.
+  The device indexes patch folders on boot.
+- **Reading** — both dialects are accepted:
+  - legacy `Presets/<name>/preset.xml` with flat `<cell type="sample">` /
+    `<cell type="asset">` entries (blackbox 1.x, tangerine, bitbox);
+  - blackbox 2 `UserPatches/<type>/<name>/patch.xml` with `<track>` and
+    `saminst`/`samasst` cells.
+  Slicer pads become one slice per `<slice pos>`; one-shot and multisample
+  pads become one slice each, trimmed by `samstart`/`samlen`. Backslash paths
+  and uppercase `.WAV` are resolved case-insensitively. `.xml` dispatch is
+  content-based, so Deluge kits and 1010music presets can share the extension.
+- **Validation** — schema derived from the open-source `blackbook` tool and
+  ConvertWithMoss. Encoder and reader have structural and round-trip tests.
+  Real blackbox import is still pending (evidence level E1).
+
+```bash
+chirashi break.rx2 -f blackbox -e ./blackbox            # auto-split every 128 slices
+chirashi break.wav -f blackbox -o ./blackbox/break.wav
+chirashi ./blackbox/UserPatches/Slicer/break/patch.xml -f wav -o break.wav
 ```
 
 ### Renoise XRNI
@@ -853,8 +905,8 @@ candidate and final release workflow.
 
 ### Roadmap
 
-See [docs/roadmap.md](docs/roadmap.md) for the ranked next formats (Ableton
-Move, Akai MPC Sample, Synthstrom Deluge, 1010music Bento) and deferred fixes.
+See [docs/roadmap.md](docs/roadmap.md) for the ranked next formats (Akai MPC
+Sample, 1010music Bento) and deferred fixes.
 
 ### Adding a new output format
 

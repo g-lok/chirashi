@@ -5,6 +5,39 @@ All notable changes to chirashi will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **1010music blackbox slicer patches (`blackbox`)**: new encoder writes
+  `UserPatches/Slicer/<name>/patch.xml` plus one shared
+  `<name>.wav`. Slice boundaries are frame-accurate `<slice pos="..."/>`
+  entries, sorted and capped at 128 with no-loss splitting. Audio is forced to
+  48 kHz/24-bit PCM; mono and stereo are preserved and user sample flags cannot
+  override the device spec. The patch uses the blackbox 2 firmware 3.x
+  `slicertrack` layout and a UTF-8 BOM.
+- **1010music blackbox reader**: parses modern blackbox 2
+  (`slicertrack`/`samtrack`/`multisamtrack` with `saminst`/`samasst`) and legacy
+  `Presets/<name>/preset.xml` flat-cell dialects (blackbox 1.x, tangerine,
+  bitbox). Slicer pads become one slice per `<slice pos>`; one-shot and
+  multisample pads become one slice each, trimmed by `samstart`/`samlen`.
+  Backslash paths and uppercase `.WAV` resolve case-insensitively.
+- **Content-based `.xml` reader dispatch**: `DetectReaderFor` probes each
+  candidate reader, so Synthstrom Deluge kits and 1010music presets can share
+  the `.xml` extension without ambiguity.
+
+### Changed
+
+- `internal/engine/reader_xpm.go` trim and case-insensitive lookup helpers were
+  generalised (`trimExtraction`, `findFileCaseInsensitive`) for reuse by the
+  blackbox reader.
+
+### Validation
+
+- Blackbox encoder and reader are at evidence level E1 (structural and
+  round-trip tests; schema from `blackbook` and ConvertWithMoss). Real blackbox
+  import is still pending; see `docs/validation-status.md`.
+
 ## [1.9.0] - 2026-12-10
 
 New formats (Tonverk drum sets, Ableton Move kits, Synthstrom Deluge kits,

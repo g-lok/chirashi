@@ -42,6 +42,7 @@ format aliases bypass the table entirely.
 | Digitakt II | `dt2pst` | 64 | 64 slice slots |
 | Tonverk drum set | `eldrum` | 8 | 8 subtracks/pads |
 | Synthstrom Deluge | `deluge` | 128 | 128 pad rows (`kMaxMIDIValue`) |
+| 1010music Blackbox | `blackbox` | 128 | 128 slicer pad slots (`MAX_SLICES`) |
 | Renoise XRNI | `xrni` | 92 | MIDI 36..127 (92 notes) |
 | Ableton Drum Rack | `adg` | 92 | MIDI 36..127 (92 notes) |
 | Akai MPC modern | `xpm` | 128 | 128 pads |
@@ -64,6 +65,9 @@ canonicalise to `move` before the limit lookup.
 - [x] Add `eldrum` reader/encoder.
 - [x] Add Ableton Move `.ablpresetbundle` reader/encoder (16-pad limit).
 - [x] Add Synthstrom Deluge kit XML reader/encoder (128-pad limit).
+- [x] Add 1010music Blackbox slicer patch reader/encoder (128-slice limit).
+- [x] Make `.xml` reader dispatch content-based so Deluge and blackbox share
+  the extension.
 - [x] Add complete limit table and canonical alias resolver.
 - [x] Remove silent truncation from PGM, SP-404, SXT, XRNI, XY, XPM.
 - [x] Add multisample 104-slice guard.

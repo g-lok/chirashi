@@ -134,7 +134,7 @@ func (r *XPMReader) ReadPath(path string, targetSampleRate int) ([]SliceExtracti
 
 			start := xpmInt(layer.SampleStart)
 			end := xpmInt(layer.SampleEnd)
-			slice = trimXPMExtraction(slice, start, end)
+			slice = trimExtraction(slice, start, end)
 
 			if targetSampleRate > 0 && slice.Metadata.SampleRate != targetSampleRate {
 				if err := ForceSampleRate(slice, targetSampleRate); err != nil {
@@ -201,9 +201,9 @@ func xpmSampleReferences(doc *xpmDocumentXML) []string {
 	return refs
 }
 
-// trimXPMExtraction cuts [start, end) out of a decoded WAV. Zero or out-of-range
+// trimExtraction cuts [start, end) out of a decoded WAV. Zero or out-of-range
 // values mean "use the whole file", matching MPC's SampleEnd=0 convention.
-func trimXPMExtraction(ext *SliceExtraction, start, end int) *SliceExtraction {
+func trimExtraction(ext *SliceExtraction, start, end int) *SliceExtraction {
 	channels := ext.Metadata.Channels
 	if channels < 1 {
 		channels = 1
@@ -257,7 +257,7 @@ func readXPMSample(baseDir, sampleName, sampleFile string) ([]byte, error) {
 		if dir := filepath.Dir(raw); dir != "." {
 			searchDir = filepath.Join(baseDir, dir)
 		}
-		if p := findXPMFileCaseInsensitive(searchDir, filepath.Base(raw)); p != "" {
+		if p := findFileCaseInsensitive(searchDir, filepath.Base(raw)); p != "" {
 			if data, err := os.ReadFile(p); err == nil {
 				return data, nil
 			}
@@ -308,7 +308,7 @@ func xpmSampleCandidates(baseDir, sampleName, sampleFile string) []string {
 	return out
 }
 
-func findXPMFileCaseInsensitive(dir, base string) string {
+func findFileCaseInsensitive(dir, base string) string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return ""
