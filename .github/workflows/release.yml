@@ -89,3 +89,72 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  package-managers:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out chirashi
+        uses: actions/checkout@v4
+        with:
+          path: source
+
+      - name: Download CHECKSUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            -p CHECKSUMS.txt \
+            -O "$RUNNER_TEMP/CHECKSUMS.txt"
+
+      - name: Check packaging token
+        env:
+          PACKAGING_TOKEN: ${{ secrets.PACKAGING_TOKEN }}
+        run: |
+          if [ -z "$PACKAGING_TOKEN" ]; then
+            echo "::error::PACKAGING_TOKEN is not configured. See docs/release-process.md."
+            exit 1
+          fi
+
+      - name: Check out homebrew-tap
+        uses: actions/checkout@v4
+        with:
+          repository: g-lok/homebrew-tap
+          ref: main
+          token: ${{ secrets.PACKAGING_TOKEN }}
+          path: packaging/homebrew-tap
+
+      - name: Check out scoop-bucket
+        uses: actions/checkout@v4
+        with:
+          repository: g-lok/scoop-bucket
+          ref: main
+          token: ${{ secrets.PACKAGING_TOKEN }}
+          path: packaging/scoop-bucket
+
+      - name: Update manifests
+        run: |
+          python3 source/.github/scripts/update_package_managers.py \
+            --version "$VERSION" \
+            --checksums "$RUNNER_TEMP/CHECKSUMS.txt" \
+            --homebrew packaging/homebrew-tap/chirashi.rb \
+            --scoop packaging/scoop-bucket/bucket/chirashi.json
+
+      - name: Commit and push
+        run: |
+          set -eu
+          for repo in packaging/homebrew-tap packaging/scoop-bucket; do
+            if git -C "$repo" diff --quiet --exit-code; then
+              echo "No changes in $repo"
+              continue
+            fi
+            git -C "$repo" config user.name "github-actions[bot]"
+            git -C "$repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$repo" add -A
+            git -C "$repo" commit -m "chirashi ${VERSION#v}"
+            git -C "$repo" push origin HEAD:main
+          done

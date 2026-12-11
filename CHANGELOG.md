@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `internal/engine/reader_xpm.go` trim and case-insensitive lookup helpers were
   generalised (`trimExtraction`, `findFileCaseInsensitive`) for reuse by the
   blackbox reader.
+- **Automated Homebrew/Scoop updates**: stable `v*` tags now run a
+  `package-managers` job that downloads `CHECKSUMS.txt`, updates
+  `g-lok/homebrew-tap` and `g-lok/scoop-bucket`, and pushes the bump. The job
+  uses a fine-grained `PACKAGING_TOKEN` scoped to those two repositories and
+  is skipped for prereleases. Setup is documented in
+  `docs/release-process.md`.
 
 ### Validation
 

@@ -101,8 +101,8 @@ Binaries are static (`CGO_ENABLED=0`), no frameworks or DLLs.
 
 ## Prerelease automation
 
-The release workflow should mark tags containing `-` as prereleases. Add this
-to the `softprops/action-gh-release` step:
+The release workflow marks tags containing `-` as prereleases and skips the
+package-manager job for them:
 
 ```yaml
 with:
@@ -117,20 +117,69 @@ with:
 - [ ] `gh release view <tag> --json isPrerelease` matches the intent.
 - [ ] `./build/chirashi --version` (built from the tag) matches.
 - [ ] pkg.go.dev shows the new tag on its next fetch.
-- [ ] Homebrew tap and Scoop bucket point at the new version (see below).
+- [ ] Homebrew tap and Scoop bucket point at the new version (automatic for
+      stable tags; check the `package-managers` job).
 - [ ] New format tested on hardware if available; update
       `docs/validation-status.md`.
 
 ## Package managers
 
-Downstream packaging is manual and lives outside this repository:
+Downstream manifests live outside this repository:
 
 - Homebrew tap: `g-lok/homebrew-tap`, `chirashi.rb`
 - Scoop bucket: `g-lok/scoop-bucket`, `bucket/chirashi.json`
 
-After the release is published, bump both to the new version and replace their
-hashes with the values from `CHECKSUMS.txt`. Stream the checksums instead of
-downloading archives:
+Stable releases (tags without `-`) update both manifests automatically. The
+`package-managers` job in `.github/workflows/release.yml` runs after the GitHub
+release is published:
+
+1. downloads `CHECKSUMS.txt` from the new release (no archive download);
+2. checks out both packaging repositories;
+3. runs `.github/scripts/update_package_managers.py` to rewrite the version and
+   hashes;
+4. commits `chirashi X.Y.Z` and pushes to `main` in each repository.
+
+Tags containing `-` (release candidates) skip the job, so a prerelease never
+replaces a stable package-manager version.
+
+### Required secret: `PACKAGING_TOKEN`
+
+The release job needs a token that can write to the two packaging repos. The
+default `GITHUB_TOKEN` is scoped to this repository only, so it cannot push
+there.
+
+Create a fine-grained personal access token:
+
+1. GitHub → Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens → **Generate new token**.
+2. Resource owner: `g-lok`.
+3. Repository access: **Only select repositories** →
+   `g-lok/homebrew-tap` and `g-lok/scoop-bucket`.
+4. Permissions → Repository permissions → **Contents: Read and write**.
+   Nothing else is needed.
+5. Set a short expiry and note the renewal date; the release job fails with a
+   clear error once the token expires.
+
+Store it on this repository:
+
+```bash
+gh secret set PACKAGING_TOKEN --repo g-lok/chirashi
+```
+
+Paste the token when prompted. The value is masked in logs and is only passed
+to the checkout steps that clone the packaging repositories. Never echo it,
+never commit it, and never make the `package-managers` job run on
+`pull_request` or `pull_request_target` events:
+
+- the workflow only runs on `v*` tag pushes;
+- the job has `permissions: contents: read`, so `GITHUB_TOKEN` cannot write to
+  this repository;
+- no step prints `PACKAGING_TOKEN`.
+
+### Manual fallback
+
+If the token is missing or expired, the release itself still succeeds and only
+the `package-managers` job fails. Bump the manifests by hand:
 
 ```bash
 gh release download vX.Y.Z -p CHECKSUMS.txt -O -
@@ -140,3 +189,19 @@ For the formula keep `version 'vX.Y.Z'` and update the four `sha256` lines.
 For the bucket update `version`, the Windows `url`, `hash`, and `extract_dir`
 (`chirashi-vX.Y.Z-windows-amd64`). Commit with the same style as previous
 bumps: `chirashi X.Y.Z`.
+
+### Testing the updater locally
+
+The script is idempotent and only needs public metadata:
+
+```bash
+gh release download vX.Y.Z -p CHECKSUMS.txt -O ~/tmp/CHECKSUMS.txt
+python3 .github/scripts/update_package_managers.py \
+  --version vX.Y.Z \
+  --checksums ~/tmp/CHECKSUMS.txt \
+  --homebrew /path/to/homebrew-tap/chirashi.rb \
+  --scoop /path/to/scoop-bucket/bucket/chirashi.json
+```
+
+It refuses prerelease tags and fails when an expected archive hash is missing
+from `CHECKSUMS.txt`.

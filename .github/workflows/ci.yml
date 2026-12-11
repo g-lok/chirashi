@@ -29,5 +29,8 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Check release scripts
+        run: python3 -m py_compile .github/scripts/update_package_managers.py
+
       - name: Test
         run: go test ./...
