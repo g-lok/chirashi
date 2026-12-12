@@ -43,6 +43,9 @@ var deviceMaxSlices = map[string]int{
 	"eldrum":          eldrumMaxSlots,
 	"deluge":          delugeMaxPads,
 	"blackbox":        blackboxMaxSlices,
+	"bento":           bentoMaxSlices,
+	"bento-kit":       bentoKitMaxPads,
+	"bentokit":        bentoKitMaxPads,
 	"sp404":           160,
 	"sp404mk2":        160,
 	"pgm":             64,
@@ -76,6 +79,8 @@ func canonicalFormat(format string) string {
 		return "tx16w"
 	case "ablpreset", "ablpresetbundle":
 		return "move"
+	case "bentokit":
+		return "bento-kit"
 	default:
 		return strings.ToLower(strings.TrimSpace(format))
 	}
@@ -274,7 +279,7 @@ func processFileBuffer(fileData []byte, sourcePath string, cfg PipelineConfig) e
 			if err := ForceDelugeSpec(&chunks[i]); err != nil {
 				return err
 			}
-		case "blackbox":
+		case "blackbox", "bento", "bento-kit":
 			if err := ForceBlackboxSpec(&chunks[i]); err != nil {
 				return err
 			}
@@ -834,6 +839,14 @@ func writeOutputFiles(basePath string, extraction *SliceExtraction, cfg Pipeline
 		parentDir := filepath.Dir(basePath)
 		return EncodeBlackboxPatch(parentDir, extraction, filepath.Base(basePath))
 
+	case "bento":
+		parentDir := filepath.Dir(basePath)
+		return EncodeBentoPatch(parentDir, extraction, filepath.Base(basePath))
+
+	case "bento-kit":
+		parentDir := filepath.Dir(basePath)
+		return EncodeBentoKit(parentDir, extraction, filepath.Base(basePath))
+
 	default:
 		path := basePath + ".wav"
 		outDir := filepath.Dir(path)
@@ -953,8 +966,22 @@ func fileNameLimit(format string) int {
 		return delugeNameLimit
 	case "blackbox":
 		return blackboxNameLimit
+	case "bento", "bento-kit":
+		return bentoNameLimit
 	default:
 		return 255
+	}
+}
+
+// sanitizeOutputName applies the format's naming rules. Bento folders are the
+// device-visible patch label, so they keep spaces and drop periods instead of
+// collapsing to underscore-separated slugs like the other formats.
+func sanitizeOutputName(name, format string, limit int) string {
+	switch format {
+	case "bento", "bento-kit":
+		return sanitizeBentoName(name, limit)
+	default:
+		return sanitizeName(name, limit)
 	}
 }
 
@@ -1038,6 +1065,9 @@ func outputBaseName(sourcePath string, cfg PipelineConfig, suffix, format, bpmPr
 		nameLimit := fileNameLimit(format)
 		dir := filepath.Dir(baseName)
 		file := filepath.Base(baseName)
+		if format == "bento" || format == "bento-kit" {
+			file = sanitizeBentoName(file, 0)
+		}
 		needed := len(bpmPrefix) + len(file) + len(suffix)
 		if nameLimit > 0 && needed > nameLimit {
 			avail := nameLimit - len(bpmPrefix) - len(suffix)
@@ -1054,7 +1084,7 @@ func outputBaseName(sourcePath string, cfg PipelineConfig, suffix, format, bpmPr
 	if sourcePath == "stdin" {
 		baseName := bpmPrefix + "output"
 		nameLimit := fileNameLimit(format)
-		baseName = sanitizeName(baseName+suffix, nameLimit)
+		baseName = sanitizeOutputName(baseName+suffix, format, nameLimit)
 		if cfg.OutputDir != "" {
 			return filepath.Join(cfg.OutputDir, baseName)
 		}
@@ -1064,7 +1094,7 @@ func outputBaseName(sourcePath string, cfg PipelineConfig, suffix, format, bpmPr
 	baseName := strings.TrimSuffix(filepath.Base(sourcePath), filepath.Ext(sourcePath))
 
 	nameLimit := fileNameLimit(format)
-	suffixed := bpmPrefix + sanitizeName(baseName, nameLimit-len(suffix)-len(bpmPrefix))
+	suffixed := bpmPrefix + sanitizeOutputName(baseName, format, nameLimit-len(suffix)-len(bpmPrefix))
 	if suffix != "" {
 		suffixed += suffix
 	}

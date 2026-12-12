@@ -702,6 +702,8 @@ func TestDeviceMaxSlices(t *testing.T) {
 		"el":          64,
 		"eldrum":      8,
 		"deluge":      128,
+		"bento":       128,
+		"bento-kit":   16,
 		"sp404":       160,
 		"sp404mk2":    160,
 		"pgm":         64,
@@ -727,6 +729,7 @@ func TestCanonicalFormat(t *testing.T) {
 		"simpler":  "adv",
 		"txw":      "tx16w",
 		"eldrum":   "eldrum",
+		"bentokit": "bento-kit",
 		" WAV ":    "wav",
 	}
 	for in, want := range tests {

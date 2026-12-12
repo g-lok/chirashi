@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Content-based `.xml` reader dispatch**: `DetectReaderFor` probes each
   candidate reader, so Synthstrom Deluge kits and 1010music presets can share
   the `.xml` extension without ambiguity.
+- **1010music Bento output (`bento`, `bento-kit`)**: Bento shares the blackbox
+  2 `patch.xml` schema. `-f bento` writes a 128-slice
+  `UserPatches/Slicer/<name>/patch.xml` plus one shared WAV. `-f bento-kit`
+  writes a 16-pad `UserPatches/OneShots/<name>/patch.xml` (`samtrack`) plus
+  per-pad WAVs. Folder names strip periods and cap at 18 characters to match
+  Bento's patch browser, aliases such as `bentokit` canonicalise, and audio is
+  forced to 48 kHz/24-bit PCM. Reader support sorts `samtrack` pads by
+  `celldisppos` and accepts `granslicertrack` Shredder patches.
 
 ### Changed
 
@@ -35,14 +43,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `package-managers` job that downloads `CHECKSUMS.txt`, updates
   `g-lok/homebrew-tap` and `g-lok/scoop-bucket`, and pushes the bump. The job
   uses a fine-grained `PACKAGING_TOKEN` scoped to those two repositories and
-  is skipped for prereleases. Setup is documented in
-  `docs/release-process.md`.
+  is skipped for prereleases. A release-time verification step checks the
+  rewritten version and every archive hash, and CI runs updater unit tests.
+  Setup is documented in `docs/release-process.md`.
 
 ### Validation
 
-- Blackbox encoder and reader are at evidence level E1 (structural and
-  round-trip tests; schema from `blackbook` and ConvertWithMoss). Real blackbox
-  import is still pending; see `docs/validation-status.md`.
+- Blackbox and Bento encoders and readers are at evidence level E1 (structural
+  and round-trip tests; schema from `blackbook`, ConvertWithMoss, and
+  `blablack/patch-press`). Real blackbox/Bento imports are still pending; see
+  `docs/validation-status.md`.
 
 ## [1.9.0] - 2026-12-10
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -54,6 +55,7 @@ type blackboxCellXML struct {
 
 type blackboxParamsXML struct {
 	CellName        string `xml:"cellname,attr"`
+	CellDispPos     string `xml:"celldisppos,attr"`
 	FileName        string `xml:"filename,attr"`
 	MultiSampleMode string `xml:"multisammode,attr"`
 	SampleStart     int    `xml:"samstart,attr"`
@@ -76,10 +78,12 @@ type blackboxSliceXML struct {
 
 // blackboxPad is one sample reference resolved from either dialect.
 type blackboxPad struct {
-	Ref    string
-	Label  string
-	Params *blackboxParamsXML
-	Slices []int
+	Ref        string
+	Label      string
+	Params     *blackboxParamsXML
+	Slices     []int
+	DispPos    int
+	HasDispPos bool
 }
 
 func (r *BlackboxReader) SupportedExtensions() []string {
@@ -249,9 +253,11 @@ func parseBlackboxDocument(data []byte) (*blackboxDocumentXML, error) {
 	return &doc, nil
 }
 
-// blackboxPads resolves every sample reference, preserving document order.
-// Legacy flat cells and modern track cells are both accepted, so a preset that
-// mixes dialects still loads.
+// blackboxPads resolves every sample reference. Legacy flat cells and modern
+// track cells are both accepted, so a preset that mixes dialects still loads.
+// For samtrack/looptrack pads, celldisppos from each preceding saminst/loopinst
+// cell is used to restore pad-slot order (0..15) when the device saved cells in
+// interleaved row order.
 func blackboxPads(doc *blackboxDocumentXML) []blackboxPad {
 	var pads []blackboxPad
 	for _, cell := range doc.Session.Cells {
@@ -264,11 +270,43 @@ func blackboxPads(doc *blackboxDocumentXML) []blackboxPad {
 		if track.Params != nil {
 			label = strings.TrimSpace(track.Params.CellName)
 		}
+		var trackPads []blackboxPad
+		pendingPos := 0
+		hasPendingPos := false
+		anyDispPos := false
 		for _, cell := range track.Cells {
+			cellType := strings.ToLower(strings.TrimSpace(cell.Type))
+			if (cellType == "saminst" || cellType == "loopinst") && cell.Params != nil && cell.Params.CellDispPos != "" {
+				if pos, err := strconv.Atoi(strings.TrimSpace(cell.Params.CellDispPos)); err == nil {
+					pendingPos = pos
+					hasPendingPos = true
+				}
+				continue
+			}
 			if pad, ok := blackboxCellPad(cell, label); ok {
-				pads = append(pads, pad)
+				if hasPendingPos {
+					pad.DispPos = pendingPos
+					pad.HasDispPos = true
+					anyDispPos = true
+					hasPendingPos = false
+				}
+				trackPads = append(trackPads, pad)
 			}
 		}
+		if len(trackPads) > 1 {
+			for i := range trackPads {
+				trackPads[i].Label = ""
+			}
+		}
+		if anyDispPos && (strings.EqualFold(track.Type, "samtrack") || strings.EqualFold(track.Type, "looptrack")) {
+			sort.SliceStable(trackPads, func(i, j int) bool {
+				if trackPads[i].HasDispPos && trackPads[j].HasDispPos {
+					return trackPads[i].DispPos < trackPads[j].DispPos
+				}
+				return trackPads[i].HasDispPos
+			})
+		}
+		pads = append(pads, trackPads...)
 	}
 	return pads
 }
@@ -336,6 +374,9 @@ func blackboxPresetType(doc *blackboxDocumentXML, pads []blackboxPad) string {
 		}
 	}
 	for _, track := range doc.Session.Tracks {
+		if strings.EqualFold(track.Type, "slicertrack") || strings.EqualFold(track.Type, "granslicertrack") {
+			return "slicer"
+		}
 		if strings.EqualFold(track.Type, "multisamtrack") {
 			return "multisample"
 		}

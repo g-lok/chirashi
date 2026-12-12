@@ -334,3 +334,190 @@ func TestDetectReaderFor_XMLDisambiguation(t *testing.T) {
 		t.Error("DelugeReader accepted a blackbox preset")
 	}
 }
+
+func TestSanitizeBentoName(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"01. Clean Kit 01", "01 Clean Kit 01"},
+		{"01. Very Long Bento Patch Name", "01 Very Long Bento"},
+		{"  spaced   name  ", "spaced name"},
+		{"a/b\\c:d*e?f\"g<h>i|j", "a b c d e f g h i"},
+		{"", "chirashi_patch"},
+		{"...", "chirashi_patch"},
+		{"Amen, Brother (ver.1)", "Amen, Brother (ver"},
+	}
+	for _, tc := range tests {
+		if got := sanitizeBentoPatchName(tc.in); got != tc.want {
+			t.Errorf("sanitizeBentoPatchName(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestEncodeBentoPatch_RoundTripAndNameQuirks(t *testing.T) {
+	dir := t.TempDir()
+	ext := delugeTestExtraction(4, 48000, 2)
+
+	// Bento hardware truncates at '.' and clips past 18 chars.
+	if err := EncodeBentoPatch(dir, ext, "01. Very Long Bento Patch Name"); err != nil {
+		t.Fatalf("EncodeBentoPatch: %v", err)
+	}
+
+	slicerRoot := filepath.Join(dir, "UserPatches", "Slicer")
+	entries, err := os.ReadDir(slicerRoot)
+	if err != nil {
+		t.Fatalf("ReadDir Slicer: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d patch folders, want 1", len(entries))
+	}
+	folderName := entries[0].Name()
+	if len(folderName) > bentoNameLimit {
+		t.Errorf("folder name %q length = %d, exceeds limit %d", folderName, len(folderName), bentoNameLimit)
+	}
+	if strings.Contains(folderName, ".") {
+		t.Errorf("folder name %q contains period", folderName)
+	}
+	if want := "01 Very Long Bento"; folderName != want {
+		t.Errorf("folder name = %q, want %q (periods dropped, spaces kept)", folderName, want)
+	}
+
+	patchPath := filepath.Join(slicerRoot, folderName, "patch.xml")
+	slices, err := (&BlackboxReader{}).ReadPath(patchPath, 0)
+	if err != nil {
+		t.Fatalf("ReadPath: %v", err)
+	}
+	if len(slices) != 4 {
+		t.Fatalf("got %d slices, want 4", len(slices))
+	}
+}
+
+func TestEncodeBentoKit_RoundTripAndLimit(t *testing.T) {
+	dir := t.TempDir()
+	ext := delugeTestExtraction(4, 48000, 2)
+
+	if err := EncodeBentoKit(dir, ext, "01. Bento Kit Long Name"); err != nil {
+		t.Fatalf("EncodeBentoKit: %v", err)
+	}
+
+	kitRoot := filepath.Join(dir, "UserPatches", "OneShots")
+	entries, err := os.ReadDir(kitRoot)
+	if err != nil {
+		t.Fatalf("ReadDir OneShots: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d kit folders, want 1", len(entries))
+	}
+	folderName := entries[0].Name()
+	if len(folderName) > bentoNameLimit || strings.Contains(folderName, ".") {
+		t.Errorf("invalid Bento kit folder name %q", folderName)
+	}
+
+	patchPath := filepath.Join(kitRoot, folderName, "patch.xml")
+	xmlData, err := os.ReadFile(patchPath)
+	if err != nil {
+		t.Fatalf("read patch.xml: %v", err)
+	}
+	xmlText := string(xmlData)
+	for _, want := range []string{
+		`<track type="samtrack">`,
+		`cellname="Track 1"`,
+		`<cell type="saminst">`,
+		`celldisppos="0"`,
+		`celldisppos="3"`,
+		`filename="slice01.wav"`,
+		`filename="slice04.wav"`,
+		`notestepcount="16"`,
+		`<slices/>`,
+	} {
+		if !strings.Contains(xmlText, want) {
+			t.Errorf("kit patch.xml missing %q", want)
+		}
+	}
+	// samtrack factory schema: no blackbox-only attributes.
+	for _, unwanted := range []string{"velscreentrig", "trkgain", "trkpan"} {
+		if strings.Contains(xmlText, unwanted) {
+			t.Errorf("kit patch.xml contains non-Bento attribute %q", unwanted)
+		}
+	}
+
+	reader := &BlackboxReader{}
+	details := reader.Inspect(xmlData)
+	if details["preset_type"] != "one-shot" {
+		t.Errorf("preset_type = %v, want one-shot", details["preset_type"])
+	}
+
+	slices, err := reader.ReadPath(patchPath, 0)
+	if err != nil {
+		t.Fatalf("ReadPath: %v", err)
+	}
+	if len(slices) != 4 {
+		t.Fatalf("got %d slices, want 4", len(slices))
+	}
+	for i, slice := range slices {
+		want := float32(i+1) / float32(len(slices)+1)
+		if diff := slice.Interleaved[0] - want; diff > 1e-6 || diff < -1e-6 {
+			t.Errorf("slice %d level = %f, want %f", i, slice.Interleaved[0], want)
+		}
+	}
+
+	// Over 16 pads must error rather than silently truncate.
+	tooMany := delugeTestExtraction(bentoKitMaxPads+1, 48000, 1)
+	if err := EncodeBentoKit(t.TempDir(), tooMany, "OverLimit"); err == nil {
+		t.Fatal("expected error above 16-pad Bento kit limit")
+	}
+}
+
+func TestBlackboxReader_InterleavedOneShotCellOrder(t *testing.T) {
+	dir := t.TempDir()
+	for i, name := range []string{"pad0.wav", "pad1.wav", "pad8.wav", "pad9.wav"} {
+		ext := delugeTestExtraction(1, 48000, 1)
+		for j := range ext.Interleaved {
+			ext.Interleaved[j] = float32(i+1) * 0.1
+		}
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := EncodeWavContainer(f, ext, 24); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+
+	// Factory one-shot kits and blackbook write pads in interleaved row order: 8, 0, 9, 1...
+	preset := `<document>
+    <session version="1">
+        <track type="samtrack">
+            <params cellname="Track 1"/>
+            <cell type="saminst"><params celldisppos="8"/></cell>
+            <cell type="samasst"><params filename="pad8.wav"/></cell>
+            <cell type="saminst"><params celldisppos="0"/></cell>
+            <cell type="samasst"><params filename="pad0.wav"/></cell>
+            <cell type="saminst"><params celldisppos="9"/></cell>
+            <cell type="samasst"><params filename="pad9.wav"/></cell>
+            <cell type="saminst"><params celldisppos="1"/></cell>
+            <cell type="samasst"><params filename="pad1.wav"/></cell>
+        </track>
+    </session>
+</document>`
+	presetPath := filepath.Join(dir, "patch.xml")
+	if err := os.WriteFile(presetPath, []byte(preset), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	slices, err := (&BlackboxReader{}).ReadPath(presetPath, 0)
+	if err != nil {
+		t.Fatalf("ReadPath: %v", err)
+	}
+	if len(slices) != 4 {
+		t.Fatalf("got %d slices, want 4", len(slices))
+	}
+	wantLabels := []string{"pad0", "pad1", "pad8", "pad9"}
+	for i, want := range wantLabels {
+		if got := slices[i].CuePoints[0].Label; got != want {
+			t.Errorf("pad %d label = %q, want %q", i, got, want)
+		}
+	}
+}

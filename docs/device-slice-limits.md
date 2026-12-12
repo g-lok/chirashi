@@ -43,6 +43,8 @@ format aliases bypass the table entirely.
 | Tonverk drum set | `eldrum` | 8 | 8 subtracks/pads |
 | Synthstrom Deluge | `deluge` | 128 | 128 pad rows (`kMaxMIDIValue`) |
 | 1010music Blackbox | `blackbox` | 128 | 128 slicer pad slots (`MAX_SLICES`) |
+| 1010music Bento slicer | `bento` | 128 | 128 slicer pad slots (`MAX_SLICES`) |
+| 1010music Bento kit | `bento-kit`, `bentokit` | 16 | 16 OneShots pads (2×8) |
 | Renoise XRNI | `xrni` | 92 | MIDI 36..127 (92 notes) |
 | Ableton Drum Rack | `adg` | 92 | MIDI 36..127 (92 notes) |
 | Akai MPC modern | `xpm` | 128 | 128 pads |
@@ -66,6 +68,8 @@ canonicalise to `move` before the limit lookup.
 - [x] Add Ableton Move `.ablpresetbundle` reader/encoder (16-pad limit).
 - [x] Add Synthstrom Deluge kit XML reader/encoder (128-pad limit).
 - [x] Add 1010music Blackbox slicer patch reader/encoder (128-slice limit).
+- [x] Add 1010music Bento slicer (`bento`, 128 slices) and OneShots drum kit
+  (`bento-kit`, 16 pads) encoders and reader support.
 - [x] Make `.xml` reader dispatch content-based so Deluge and blackbox share
   the extension.
 - [x] Add complete limit table and canonical alias resolver.

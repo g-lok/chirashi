@@ -30,7 +30,7 @@ CLI tool for converting between sliced instrument formats used in hardware sampl
   - [Ableton Live presets](#ableton-live-presets)
   - [Ableton Move kits](#ableton-move-kits)
   - [Synthstrom Deluge kits](#synthstrom-deluge-kits)
-  - [1010music Blackbox](#1010music-blackbox)
+  - [1010music Blackbox & Bento](#1010music-blackbox--bento)
   - [Renoise XRNI](#renoise-xrni)
   - [Polyend Tracker (PTI)](#polyend-tracker-pti)
   - [Elektron Octatrack (OT)](#elektron-octatrack-ot)
@@ -91,7 +91,7 @@ export PATH="$PATH:$(go env GOPATH)/bin"
 To build a specific tag:
 
 ```bash
-go install github.com/g-lok/chirashi@v1.8.1
+go install github.com/g-lok/chirashi@v1.10.0
 ```
 
 ### Manual install (GitHub Releases)
@@ -100,7 +100,7 @@ Download the latest release for your platform from the [releases page](https://g
 
 ```bash
 # macOS — pick darwin-arm64 (Apple Silicon) or darwin-amd64 (Intel)
-VERSION=v1.8.1
+VERSION=v1.10.0
 ARCH=arm64
 curl -LO "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-darwin-$ARCH.tar.gz"
 tar xzf "chirashi-$VERSION-darwin-$ARCH.tar.gz"
@@ -109,7 +109,7 @@ sudo install -m 755 "chirashi-$VERSION-darwin-$ARCH/chirashi" /usr/local/bin/chi
 
 ```bash
 # Linux — pick linux-amd64 or linux-arm64
-VERSION=v1.8.1
+VERSION=v1.10.0
 ARCH=amd64
 curl -LO "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-linux-$ARCH.tar.gz"
 tar xzf "chirashi-$VERSION-linux-$ARCH.tar.gz"
@@ -118,7 +118,7 @@ sudo install -m 755 "chirashi-$VERSION-linux-$ARCH/chirashi" /usr/local/bin/chir
 
 ```powershell
 # Windows (PowerShell)
-$VERSION = "v1.8.1"
+$VERSION = "v1.10.0"
 Invoke-WebRequest -Uri "https://github.com/g-lok/chirashi/releases/download/$VERSION/chirashi-$VERSION-windows-amd64.zip" -OutFile chirashi.zip
 Expand-Archive chirashi.zip -DestinationPath chirashi
 $installDir = "$env:LOCALAPPDATA\Programs\chirashi"
@@ -256,7 +256,7 @@ chirashi loop.rx2 --bpm-prefix -l 16 -e ./output -f wav
 | Octatrack         | `.ot`                    | All      | reads `.ot` sidecar + companion `.wav`                                                     |
 | Elektron Tonverk  | `.eldrum`                | All      | reads drum-set TOML + companion WAVs from same folder                                     |
 | Synthstrom Deluge | `.XML`                   | All      | reads kit XML + referenced WAVs from `SAMPLES/`                                           |
-| 1010music Blackbox | `.xml`                  | All      | reads slicer/one-shot/multisample presets (legacy + blackbox 2) + companion WAVs           |
+| 1010music Blackbox / Bento | `.xml`             | All      | reads slicer/shredder/one-shot/multisample presets (legacy + blackbox 2 / Bento) + companion WAVs |
 | Akai MPC          | `.xpm`                   | All      | reads drum/keygroup XML + companion WAVs; honours pad trim points                         |
 | OP-XY             | `.xy`                    | All      | ZIP container (patch.json + per-slice WAVs)                                                |
 | Bitwig Studio     | `.multisample`          | All      | ZIP container (multisample.xml + WAVs)                                                     |
@@ -304,6 +304,8 @@ real-file or hardware verification.
 | Ableton Move          | `move`    | `.ablpresetbundle`     | 16 pads      | ZIP drum kit: 44.1kHz/16-bit, notes 36..51            |
 | Synthstrom Deluge     | `deluge`  | `KITS/*.XML` + WAVs   | 128 pads     | Kit XML + `SAMPLES/<kit>/` WAVs; 44.1kHz/16-bit       |
 | 1010music Blackbox    | `blackbox` | `UserPatches/Slicer/<name>/patch.xml` + WAV | 128 slices | Slicer patch + shared WAV; 48kHz/24-bit       |
+| 1010music Bento       | `bento`    | `UserPatches/Slicer/<name>/patch.xml` + WAV | 128 slices | Slicer patch + shared WAV; 18-char folder cap |
+| 1010music Bento kit   | `bento-kit` | `UserPatches/OneShots/<name>/patch.xml` + WAVs | 16 pads | OneShots drum kit (`samtrack`) + per-pad WAVs |
 | REX2                  | `rx2`     | `.rx2`                 | 1024         | Pure Go encoder; bit-perfect bitstream                |
 
 ## Format details
@@ -463,53 +465,66 @@ chirashi break.wav -f deluge -o ./deluge/break.XML
 chirashi break.XML -f wav -o break.wav                # read a Deluge kit back
 ```
 
-### 1010music Blackbox
+### 1010music Blackbox & Bento
 
-Blackbox slicer patches are a single XML preset plus one shared WAV, written
-under the device's `UserPatches/` tree:
+Blackbox 2 and Bento share the `<session version="1">` `patch.xml` format under
+the device's `UserPatches/` tree:
 
-```
+```text
 out/
 └── UserPatches/
-    └── Slicer/
-        └── PatchName/
+    ├── Slicer/
+    │   └── PatchName/
+    │       ├── patch.xml
+    │       └── PatchName.wav
+    └── OneShots/
+        └── KitName/
             ├── patch.xml
-            └── PatchName.wav
+            ├── slice01.wav
+            └── ...
 ```
 
-- **128 slices** — one slicer pad stores every slice as a frame-accurate
-  `<slice pos="..."/>` entry. Inputs with more than 128 slices auto-split into
-  multiple patches (`PatchName_01`, `PatchName_02`, ...). Nothing is truncated.
-- **Device audio spec** — the shared WAV is forced to **48 kHz, 24-bit PCM**.
+- **Slicer (`-f blackbox`, `-f bento`, 128 slices)** — writes one shared WAV
+  plus frame-accurate `<slice pos="..."/>` entries in
+  `UserPatches/Slicer/<name>/patch.xml` (`track type="slicertrack"` with
+  `noteseq`, `slicer`, and `samasst` cells). Inputs over 128 slices auto-split
+  into multiple patches (`_01`, `_02`, ...). Bento firmware 1.3 only triggers
+  the first 56 slices from its own pads (92 from an external controller), but
+  the patch format still stores all 128.
+- **OneShots drum kit (`-f bento-kit`, 16 pads)** — writes up to 16 pre-chopped
+  pad WAVs (`slice01.wav`..`slice16.wav`) in
+  `UserPatches/OneShots/<name>/patch.xml` (`track type="samtrack"` with one
+  `saminst` + `samasst` pair per pad addressed by `celldisppos` `0..15`,
+  followed by `noteseq`). Each pad gets independent pitch, envelope, filter, and
+  choke parameters on hardware. Inputs over 16 slices auto-split into multiple
+  16-pad kits.
+- **Bento hardware naming quirks** — `-f bento` and `-f bento-kit` strip
+  periods and cap folder names at **18 characters** (`bentoNameLimit = 18`),
+  because the Bento patch browser truncates folder names at the first `.` and
+  clips display rows past 18 characters.
+- **Device audio spec** — WAVs are forced to **48 kHz, 24-bit PCM**.
   Mono and stereo are both accepted and preserved. `--sample-rate` and
   `--bit-rate` cannot override these requirements.
-- **Patch structure** — blackbox 2 firmware 3.x layout:
-  `document → session → track type="slicertrack"` with `noteseq`, `slicer`,
-  and `samasst` cells. The sample asset carries the WAV filename, full length,
-  and the `<slices>` block. The file starts with a UTF-8 BOM, matching patches
-  saved by the device.
-- **`-o` behaviour** — `-o out/chop.wav` creates
-  `out/UserPatches/Slicer/chop/patch.xml` plus `.../chop.wav`. When the
-  128-slice limit forces a split, the path becomes a base pattern.
-- **SD card layout** — copy the generated `UserPatches/` tree to the card root.
-  The device indexes patch folders on boot.
-- **Reading** — both dialects are accepted:
+- **Reading** — all dialects are accepted:
   - legacy `Presets/<name>/preset.xml` with flat `<cell type="sample">` /
     `<cell type="asset">` entries (blackbox 1.x, tangerine, bitbox);
-  - blackbox 2 `UserPatches/<type>/<name>/patch.xml` with `<track>` and
-    `saminst`/`samasst` cells.
-  Slicer pads become one slice per `<slice pos>`; one-shot and multisample
-  pads become one slice each, trimmed by `samstart`/`samlen`. Backslash paths
-  and uppercase `.WAV` are resolved case-insensitively. `.xml` dispatch is
-  content-based, so Deluge kits and 1010music presets can share the extension.
-- **Validation** — schema derived from the open-source `blackbook` tool and
-  ConvertWithMoss. Encoder and reader have structural and round-trip tests.
-  Real blackbox import is still pending (evidence level E1).
+  - blackbox 2 / Bento `UserPatches/<type>/<name>/patch.xml` with `<track>`
+    (`slicertrack`, `granslicertrack` Shredder, `samtrack` OneShots,
+    `multisamtrack` SampInst) and `saminst`/`samasst` cells.
+  Slicer/Shredder tracks become one slice per `<slice pos>`; OneShots tracks
+  sort pads by `celldisppos` (`0..15`) and return one slice per pad; multisample
+  zones trim by `samstart`/`samlen`.
+- **Validation** — the `OneShots` `samtrack` schema and Bento naming rules are
+  verified against `blablack/patch-press` (checked against `bento1.bin` firmware
+  and the factory patch bank), `nightanvil/blackbook`, and ConvertWithMoss. The
+  Bento `Slicer` output reuses the blackbox 2 `slicertrack` schema and still
+  needs a real hardware import. Evidence level E1.
 
 ```bash
-chirashi break.rx2 -f blackbox -e ./blackbox            # auto-split every 128 slices
-chirashi break.wav -f blackbox -o ./blackbox/break.wav
-chirashi ./blackbox/UserPatches/Slicer/break/patch.xml -f wav -o break.wav
+chirashi break.rx2 -f blackbox -e ./blackbox            # 128-slice Slicer patch
+chirashi break.rx2 -f bento -e ./bento                  # 128-slice Bento Slicer patch (<=18-char folder)
+chirashi drums.rx2 -f bento-kit -e ./bento              # 16-pad Bento OneShots drum kit
+chirashi ./bento/UserPatches/OneShots/drums/patch.xml -f wav -o drums.wav
 ```
 
 ### Renoise XRNI
@@ -905,8 +920,8 @@ candidate and final release workflow.
 
 ### Roadmap
 
-See [docs/roadmap.md](docs/roadmap.md) for the ranked next formats (Akai MPC
-Sample, 1010music Bento) and deferred fixes.
+See [docs/roadmap.md](docs/roadmap.md) for ranked next formats (Akai MPC
+Sample) and deferred fixes.
 
 ### Adding a new output format
 

@@ -430,7 +430,7 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		plan.OutputSampleRate = delugeSampleRate
 		plan.OutputBitDepth = delugeBitDepth
 	}
-	if cfg.Format == "blackbox" {
+	if cfg.Format == "blackbox" || cfg.Format == "bento" || cfg.Format == "bento-kit" {
 		plan.OutputSampleRate = blackboxSampleRate
 		plan.OutputBitDepth = blackboxBitDepth
 	}
@@ -454,6 +454,8 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Deluge)", delugeSampleRate)
 	} else if cfg.Format == "blackbox" {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (blackbox)", blackboxSampleRate)
+	} else if cfg.Format == "bento" || cfg.Format == "bento-kit" {
+		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz (Bento)", blackboxSampleRate)
 	} else if cfg.SampleRate > 0 {
 		plan.SampleRateAction = fmt.Sprintf("resample to %d Hz", cfg.SampleRate)
 	} else {
@@ -495,6 +497,14 @@ func BuildOutputPlan(sourcePath string, cfg PipelineConfig, chunks []SliceExtrac
 		if cfg.Format == "blackbox" {
 			patch := sanitizeBlackboxPatchName(filepath.Base(baseName))
 			outputPath = filepath.Join(filepath.Dir(baseName), "UserPatches", "Slicer", patch, "patch.xml")
+		}
+		if cfg.Format == "bento" {
+			patch := sanitizeBentoPatchName(filepath.Base(baseName))
+			outputPath = filepath.Join(filepath.Dir(baseName), "UserPatches", "Slicer", patch, "patch.xml")
+		}
+		if cfg.Format == "bento-kit" {
+			patch := sanitizeBentoPatchName(filepath.Base(baseName))
+			outputPath = filepath.Join(filepath.Dir(baseName), "UserPatches", "OneShots", patch, "patch.xml")
 		}
 
 		endSlice := startSlice + len(c.CuePoints) - 1

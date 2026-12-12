@@ -7,6 +7,10 @@ on:
 env:
   VERSION: ${{ github.ref_name }}
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -139,6 +143,14 @@ jobs:
       - name: Update manifests
         run: |
           python3 source/.github/scripts/update_package_managers.py \
+            --version "$VERSION" \
+            --checksums "$RUNNER_TEMP/CHECKSUMS.txt" \
+            --homebrew packaging/homebrew-tap/chirashi.rb \
+            --scoop packaging/scoop-bucket/bucket/chirashi.json
+
+      - name: Verify manifests
+        run: |
+          python3 source/.github/scripts/verify_package_manifests.py \
             --version "$VERSION" \
             --checksums "$RUNNER_TEMP/CHECKSUMS.txt" \
             --homebrew packaging/homebrew-tap/chirashi.rb \

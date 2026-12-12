@@ -30,7 +30,11 @@ jobs:
         run: go vet ./...
 
       - name: Check release scripts
-        run: python3 -m py_compile .github/scripts/update_package_managers.py
+        run: |
+          python3 -m py_compile \
+            .github/scripts/update_package_managers.py \
+            .github/scripts/verify_package_manifests.py
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
       - name: Test
         run: go test ./...

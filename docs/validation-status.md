@@ -88,7 +88,7 @@ it. `E1`/`E2` are the strongest evidence currently available.
 | Ableton Move | `move`, `ablpreset` | yes | yes | E1 | Low–medium | ZIP drum kit (`Preset.ablpreset`, `BundleInfo.json`, WAVs); reverse-engineered schema 1.8.3; needs a real Move import |
 | Synthstrom Deluge | `deluge`, `.XML` | yes | yes | E1 | Low–medium | Kit XML + per-slice WAVs; derived from open-source firmware loader; needs a real Deluge import |
 | 1010music Blackbox | `blackbox`, `.xml` | yes | yes | E1 | Low–medium | Slicer patch + WAV; encoder matches the `blackbook` template byte-for-byte (modulo BOM); reader parses `blackbook`-generated slicer/one-shot/multisample fixtures; needs a real blackbox import |
-| 1010music Bento | — | — | — | E0 | None | Roadmap item 4 |
+| 1010music Bento | `bento`, `bento-kit`, `.xml` | yes | yes | E1 | Low–medium | Shares `session version="1"` `patch.xml` with blackbox 2 (`UserPatches/Slicer/` 128-slice slicer + `UserPatches/OneShots/` 16-pad drum kit); enforces 18-char period-free folder names confirmed on Bento firmware (`bento1.bin` via `patch-press`); needs a real Bento import |
 
 ## Current fixtures
 

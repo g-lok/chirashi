@@ -152,3 +152,94 @@ func TestFormat_FLAG_BLACKBOX_SplitsWithoutLoss(t *testing.T) {
 		t.Errorf("total slices = %d, want 129 (no loss)", totalSlices)
 	}
 }
+
+func readBentoOneShotKits(t *testing.T, dir string) []string {
+	t.Helper()
+	root := filepath.Join(dir, "UserPatches", "OneShots")
+	var patches []string
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() && info.Name() == "patch.xml" {
+			patches = append(patches, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return patches
+}
+
+func TestFormat_FLAG_BENTO_SlicerReadBack(t *testing.T) {
+	if !hasBinary() {
+		t.Skip("binary not found; build with `mise run build` first")
+	}
+
+	dir := t.TempDir()
+	in := filepath.Join(dir, "01. VeryLongBentoLoopName.wav")
+	writeCueWAV(t, in, 4, 64)
+	out := filepath.Join(dir, "out")
+	if output, err := runChirashi(t, "-f", "bento", "-e", out, in); err != nil {
+		t.Fatalf("convert failed: %v\n%s", err, output)
+	}
+
+	patches := readBlackboxPatches(t, out)
+	if len(patches) != 1 {
+		t.Fatalf("got %d patches, want 1", len(patches))
+	}
+	folder := filepath.Base(filepath.Dir(patches[0]))
+	if len(folder) > 18 {
+		t.Errorf("folder %q length = %d, want <= 18", folder, len(folder))
+	}
+	if strings.Contains(folder, ".") {
+		t.Errorf("folder %q should not contain period", folder)
+	}
+
+	ext, err := (&engine.BlackboxReader{}).ReadPath(patches[0], 0)
+	if err != nil {
+		t.Fatalf("read back patch: %v", err)
+	}
+	if len(ext) != 4 {
+		t.Fatalf("read back %d slices, want 4", len(ext))
+	}
+}
+
+func TestFormat_FLAG_BENTO_KIT_SplitsAt16Pads(t *testing.T) {
+	if !hasBinary() {
+		t.Skip("binary not found; build with `mise run build` first")
+	}
+
+	dir := t.TempDir()
+	in := filepath.Join(dir, "01. VeryLongBentoDrumKitName.wav")
+	writeCueWAV(t, in, 18, 32)
+	out := filepath.Join(dir, "out")
+	if output, err := runChirashi(t, "-f", "bento-kit", "-e", out, in); err != nil {
+		t.Fatalf("convert failed: %v\n%s", err, output)
+	}
+
+	patches := readBentoOneShotKits(t, out)
+	if len(patches) != 2 {
+		t.Fatalf("got %d kit patches, want 2 (16 + 2 pads)", len(patches))
+	}
+
+	totalSlices := 0
+	for _, patch := range patches {
+		folder := filepath.Base(filepath.Dir(patch))
+		if len(folder) > 18 {
+			t.Errorf("kit folder %q length = %d, want <= 18", folder, len(folder))
+		}
+		slices, err := (&engine.BlackboxReader{}).ReadPath(patch, 0)
+		if err != nil {
+			t.Fatalf("read %s: %v", patch, err)
+		}
+		if len(slices) > 16 {
+			t.Errorf("kit %s has %d pads, limit 16", patch, len(slices))
+		}
+		totalSlices += len(slices)
+	}
+	if totalSlices != 18 {
+		t.Errorf("total pads = %d, want 18", totalSlices)
+	}
+}

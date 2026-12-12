@@ -111,16 +111,35 @@ Take one format per branch.
 - **Done when.** A generated patch opens on firmware and every slice plays from
   the intended pad.
 
-### 5. 1010music Bento
+### 5. 1010music Bento — implemented (E1)
 
-- **Status.** Research required. No confirmed format reference yet.
-- **Research checklist.**
-  - Find a real preset/kit export from Bento.
-  - Check 1010music documentation and community tools for the file schema.
-  - Identify whether presets reference WAVs or embed audio.
-  - Confirm pad/slice limits and audio spec.
-- **Done when.** Reference file and output both parse, and at least one user
-  confirms import.
+- **Status.** Both Bento slicer (`-f bento`) and 16-pad OneShots drum kit
+  (`-f bento-kit`) encoders and reader support implemented. Bento shares the
+  `<session version="1">` `patch.xml` format with blackbox 2 under
+  `UserPatches/Slicer/<name>/` (128 slices, one shared WAV) and
+  `UserPatches/OneShots/<name>/` (16 pads, `samtrack` with one
+  `saminst`+`samasst` pair per pad addressed by `celldisppos` `0..15`, plus
+  `noteseq`). Folder names are sanitised to strip periods and capped at 18
+  characters. Reader sorts `samtrack`/`looptrack` pads by `celldisppos` and
+  handles `granslicertrack` (Shredder).
+- **Remaining.** Import generated `Slicer` and `OneShots` patches on a real
+  Bento (record firmware in `docs/validation-status.md`) and promote from E1 to
+  E3.
+- **Reference.** `blablack/patch-press` (`bento.py`, verified against
+  `bento1.bin` firmware and 236 factory patches) and `nightanvil/blackbook`
+  (`templates.py`).
+- **Firmware facts captured.**
+  - Seven hardcoded `UserPatches/<Type>/` roots: `Granular`, `Loops`,
+    `OneShots`, `SampInst`, `Slicer`, `Shredder`, `Wavetable`.
+  - Patch folder must be flat (exactly one level below `<Type>/`); nested
+    subfolders appear in the file browser but fail to load.
+  - Browser truncates folder names at the first `.` period and clips display
+    rows past 18 characters (`bentoNameLimit = 18`).
+  - `OneShots` kits are `track type="samtrack"` with up to 16 pads (2 rows of
+    8, `celldisppos` `0..7` top row, `8..15` bottom row). Device-saved kits use
+    interleaved row order (`8, 0, 9, 1, ...`); reader sorts by `celldisppos`.
+- **Done when.** Generated `Slicer` and `OneShots` patches open on Bento
+  firmware and trigger all slices/pads as intended.
 
 ## Definition of done for a new format
 
@@ -142,7 +161,6 @@ Priority is roughly top to bottom.
 
 | Item | Why it matters | Notes |
 | --- | --- | --- |
-| Release workflow prerelease | `-rc` tags publish as normal releases | Add `prerelease: ${{ contains(github.ref_name, '-') }}` |
 | `testdata/` fixtures | Real-file tests skip in a clean checkout | Add small MOD/8SVX/TX16W/PTI/XY fixtures with licences |
 | REX1 write | Legacy `.rex` is read-only | Needs DWOP-era encoder work |
 | D2PST `manifest.xml` lookup | Companion WAV must match filename today | Read manifest to resolve non-matching names |
@@ -157,12 +175,12 @@ Priority is roughly top to bottom.
 
 ## Suggested next step
 
-If hardware is available: validate the `v1.9.0-rc1` Tonverk `.eldrum` output,
-the new Ableton Move `.ablpresetbundle` output, the Deluge kit output, and the
-blackbox slicer patch output, then promote each format once it imports cleanly.
+If hardware is available: validate the Tonverk `.eldrum` output, the Ableton
+Move `.ablpresetbundle` output, the Deluge kit output, and the blackbox/Bento
+slicer patches, then promote each format once it imports cleanly.
 
 If hardware is not available: gather real fixtures for formats that already
-have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move, Deluge, blackbox).
-This raises confidence without writing new format code, and makes the next
-release more trustworthy. Akai MPC Sample remains blocked on a real project
-template; 1010music Bento is the next research target.
+have encoders (PTI, XY, XPM, PGM, SXT, SP-404, `.el`, Move, Deluge,
+blackbox/Bento). This raises confidence without writing new format code, and
+makes the next release more trustworthy. Akai MPC Sample remains blocked on a
+real project template and is the next research target.

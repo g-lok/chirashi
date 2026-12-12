@@ -53,14 +53,9 @@ jj git push --tag v1.9.0-rc1
 After a push, jj makes the released commit immutable and creates a new empty
 working-copy commit on top. That is expected.
 
-The release workflow currently creates a normal release even for `-rc` tags.
-Until the workflow is fixed, mark it manually:
-
-```bash
-gh release edit v1.9.0-rc1 --prerelease
-```
-
-Watch CI:
+The release workflow marks any tag containing `-` as a prerelease and skips
+the package-manager update job, so an RC never replaces a stable Homebrew or
+Scoop version. Confirm the prerelease flag after the run:
 
 ```bash
 gh run list --limit 5
@@ -204,4 +199,15 @@ python3 .github/scripts/update_package_managers.py \
 ```
 
 It refuses prerelease tags and fails when an expected archive hash is missing
-from `CHECKSUMS.txt`.
+from `CHECKSUMS.txt`. The same checks run in CI:
+
+```bash
+cd .github/scripts
+python3 -m unittest discover -s . -p 'test_*.py' -v
+```
+
+After the update, the release workflow also runs
+`verify_package_manifests.py`, which re-reads both manifests and checks the
+version plus every archive hash before pushing. A manifest that does not point
+at the tag, or that keeps a stale hash, fails the job instead of being
+published.

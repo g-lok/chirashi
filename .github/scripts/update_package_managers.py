@@ -52,11 +52,12 @@ def require_asset(sums: dict[str, str], asset: str) -> str:
 
 def update_homebrew(path: Path, tag: str, sums: dict[str, str]) -> None:
     text = path.read_text(encoding="utf-8")
-    version_line = re.compile(r"(?m)^(\s*version\s+)'[^']*'")
-    if not version_line.search(text):
+    version_line = re.compile(r"(?m)^(\s*version\s+)(['\"])[^'\"]*\2")
+    match = version_line.search(text)
+    if not match:
         raise SystemExit(f"could not find a version line in {path}")
     text = version_line.sub(
-        lambda m: f"{m.group(1)}'{tag}'",
+        lambda m: f"{m.group(1)}{m.group(2)}{tag}{m.group(2)}",
         text,
         count=1,
     )
@@ -101,9 +102,12 @@ def update_scoop(path: Path, tag: str, sums: dict[str, str]) -> None:
     asset = f"chirashi-{tag}-windows-amd64.zip"
     digest = require_asset(sums, asset)
 
+    # Preserve the manifest's existing version style: some buckets store
+    # "1.2.3" while others store "v1.2.3".
+    new_version = tag if old_version.startswith("v") else tag[1:]
     text = re.sub(
         r'("version"\s*:\s*")[^"]*(")',
-        lambda m: f"{m.group(1)}{tag[1:]}{m.group(2)}",
+        lambda m: f"{m.group(1)}{new_version}{m.group(2)}",
         text,
         count=1,
     )
@@ -115,9 +119,14 @@ def update_scoop(path: Path, tag: str, sums: dict[str, str]) -> None:
         count=1,
     )
 
-    json.loads(text)  # fail before writing if the rewrite broke the manifest
+    data = json.loads(text)  # fail before writing if the rewrite broke the manifest
+    blob = json.dumps(data)
+    if tag not in blob:
+        raise SystemExit(f"{path} does not reference {tag} after rewrite")
+    if digest not in blob:
+        raise SystemExit(f"{path} does not contain the {asset} digest after rewrite")
     path.write_text(text, encoding="utf-8")
-    print(f"scoop: {path} -> {tag[1:]}")
+    print(f"scoop: {path} -> {new_version}")
 
 
 def main() -> int:
