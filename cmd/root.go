@@ -9,7 +9,7 @@ import (
 )
 
 // Set at build time via -ldflags -X
-var version = "v1.9.0"
+var version = "v1.10.0"
 
 var (
 	inputFiles      []string
